@@ -1,16 +1,14 @@
-/* ---------- sign up / log in ----------
-   Front-end only: there is no server behind this page, so accounts live in this
-   browser's localStorage and the password is stored as a salted SHA-256 hash.
-   A real shop must move signup/login to a backend before going live. */
+import { currentMember, leaveShop, connect, loginHere, socialStart, pendingSignup, signupAccept, signupCancel } from './shared-members.js';
+/* Existing device accounts remain available separately from store accounts. */
 import { PRODUCTS, bitURL } from './data.js';
 import { RM, esc, toast } from './main.js';
 import { icon, starburst, eyesSVG } from './fx.js';
 
 const USERS = 'aap-users', ME = 'aap-me';
 const users = () => { try { return JSON.parse(localStorage.getItem(USERS)) || {}; } catch { return {}; } };
-export function me() { const ph = localStorage.getItem(ME), u = ph && users()[ph]; return u ? { ...u, phone: ph } : null; }
+export function me() { if (currentMember()) return currentMember(); const ph = localStorage.getItem(ME), u = ph && users()[ph]; return u ? { ...u, phone: ph } : null; }
 const tell = () => dispatchEvent(new Event('aap-auth'));
-export function logout() { localStorage.removeItem(ME); tell(); }
+export function logout() { leaveShop(); localStorage.removeItem(ME); tell(); }
 /* styled sign-out: confirm sheet, then a quick "bye" card with a waving paw, then sign out */
 export const OUT_BTN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>ออกจากระบบ';
 export function signOut(done) {
@@ -96,6 +94,24 @@ export function mountAuth(app, mode0) {
     card.innerHTML = `<div class="tabs" role="group" aria-label="เลือก"><span class="tabs__ind" aria-hidden="true"></span>
         <a href="#signup" data-m="signup" ${mode === 'signup' ? 'aria-current="page"' : ''}>สมัครสมาชิก</a><a href="#login" data-m="login" ${mode === 'login' ? 'aria-current="page"' : ''}>เข้าสู่ระบบ</a></div>
       <h1 class="auth__h" id="aH">${c.h}</h1><p class="auth__sub" id="aSub">${c.sub}</p>
+      <section style="display:grid;gap:10px;margin:18px 0">
+        ${(() => { const p = pendingSignup(); return p ? `<div id="socialSignup" role="alert" style="display:grid;gap:10px;padding:14px;border:2px solid #111;background:#FFF6D6">
+          <b>ยังไม่มีบัญชีที่ผูกกับ ${p.provider === 'line' ? 'LINE' : 'Google'} นี้${p.name ? ` (${esc(p.name)})` : ''}</b>
+          <span style="font-size:14px">สมัครสมาชิกด้วยบัญชีนี้เลยไหม ร้านจะใช้ชื่อ${p.provider === 'google' ? 'และอีเมล' : ''}จากบัญชีนี้</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn--ink" id="ssYes">สมัครสมาชิก</button><button type="button" class="btn" id="ssNo">ไม่ใช่ตอนนี้</button></div></div>` : ''; })()}
+        <button type="button" class="btn" data-provider="google">ดำเนินการด้วย Google</button>
+        <button type="button" class="btn" style="background:#06c755;color:#101010" data-provider="line">ดำเนินการด้วย LINE</button>
+        <button type="button" class="btn btn--ink" id="shopLogin"></button>
+        <form id="shopCredentials">
+          <div class="fld"><label for="shopUser">ชื่อผู้ใช้หรือเบอร์โทร</label>
+          <input id="shopUser" name="login" autocomplete="username" autocapitalize="none" required maxlength="256"></div>
+          <div class="fld"><label for="shopPassword">รหัสผ่าน</label>
+          <input id="shopPassword" name="password" type="password" autocomplete="current-password" required maxlength="256"></div>
+          <p id="shopMessage" role="alert" style="color:#a31515"></p>
+          <button type="submit" class="auth__go">เข้าสู่ระบบ →</button>
+        </form>
+      </section>
+      <details id="deviceLogin"><summary style="cursor:pointer">บัญชีเดิมที่เก็บในเครื่องนี้</summary>
       <div class="auth__sum" id="aSum" role="alert" tabindex="-1" hidden></div>
       <form id="aForm" novalidate>
         <div class="su" ${mode === 'login' ? 'inert' : ''}><div>
@@ -108,8 +124,49 @@ export function mountAuth(app, mode0) {
         <div class="fld"><label for="fPw">รหัสผ่าน</label><div class="pw"><input id="fPw" name="password" type="password" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" aria-describedby="hPw ePw"><button type="button" class="pw__t" id="pwT" aria-pressed="false" aria-controls="fPw">แสดง</button></div>
           <p class="fld__h" id="hPw">${mode === 'signup' ? '<span class="pwm" id="pwm" data-l="0" role="status"><span class="pwm__bars" aria-hidden="true"><i></i><i></i><i></i></span><b class="pwm__l" id="pwmL">ใส่อะไรก็ได้ กี่ตัวก็ได้</b><span class="pwm__t" id="pwmT"></span></span>' : '<button type="button" class="lnk" id="aForgot">ลืมรหัสผ่าน?</button>'}</p><p class="fld__e" id="ePw"></p></div>
         <button class="auth__go" type="submit" id="aGo"><span class="rl" data-t="${c.btn}">${c.btn}</span> <span aria-hidden="true">→</span></button>
-      </form>
+      </form></details>
       <p class="auth__alt">${c.alt} <a href="${c.altH}" data-m="${c.altH.slice(1)}">${c.altA}</a></p>`;
+    // Google / LINE go straight to Google or LINE and come back here (never through the main site)
+    card.querySelectorAll('[data-provider]').forEach(btn => {
+      btn.onclick = async () => {
+        if (btn.disabled) return; btn.disabled = true; $('#shopMessage').textContent = '';
+        try { await socialStart(btn.dataset.provider); } catch (error) { $('#shopMessage').textContent = error.message; btn.disabled = false; }
+      };
+    });
+    if ($('#ssYes')) {
+      $('#ssYes').onclick = async () => {
+        $('#ssYes').disabled = true;
+        try { await signupAccept(); tell(); toast('สมัครสมาชิกเรียบร้อย'); location.hash = 'profile'; }
+        catch (error) { $('#shopMessage').textContent = error.message; signupCancel(); drawForm(); }
+      };
+      $('#ssNo').onclick = () => { signupCancel(); drawForm(); };
+    }
+    $('#shopLogin').onclick = () => connect('register');
+    $('#shopCredentials').onsubmit = async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = form.querySelector('button');
+      if (submit.disabled) return;
+      const message = $('#shopMessage');
+      submit.disabled = true;
+      message.textContent = 'กำลังเข้าสู่ระบบ…';
+      try {
+        await loginHere($('#shopUser').value.trim(), $('#shopPassword').value);
+        form.reset();
+        tell();
+        location.hash = 'profile';
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    };
+    updateShopMode();
+    { const m = sessionStorage.getItem('shop-error-msg'); if (m) { sessionStorage.removeItem('shop-error-msg'); $('#shopMessage').textContent = m; } }
+    if (sessionStorage.getItem('shop-error')) {
+      sessionStorage.removeItem('shop-error');
+      toast('เชื่อมบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง');
+    }
     bind(); moveTab();
   }
 
@@ -150,6 +207,15 @@ export function mountAuth(app, mode0) {
     if (l && !RM) m.querySelectorAll('.pwm__bars i').forEach((b, i) => i < l && b.animate([{ transform: 'scaleY(.3)' }, { transform: 'scaleY(1.25)' }, { transform: 'none' }], { duration: 380, delay: i * 50, easing: 'cubic-bezier(.34,1.56,.64,1)' }));
   }
 
+  function updateShopMode() {
+    $('#shopLogin').textContent = 'สมัครสมาชิกด้วยแบบฟอร์ม';
+    $('#shopLogin').style.display = mode === 'login' ? 'none' : '';
+    $('#shopCredentials').style.display = mode === 'login' ? 'block' : 'none';
+    $('#deviceLogin').hidden = mode !== 'login';
+    $('#deviceLogin').open = false;
+    $('#aSub').textContent = 'เข้าสู่ระบบหรือสมัครสมาชิกด้วยบัญชีร้าน';
+  }
+
   function moveTab() {
     const t = card.querySelector('.tabs'); if (!t) return; const a = t.querySelector(`[data-m="${mode}"]`), ind = t.querySelector('.tabs__ind');
     ind.style.width = a.offsetWidth + 'px'; ind.style.transform = `translateX(${a.offsetLeft}px)`;
@@ -168,7 +234,7 @@ export function mountAuth(app, mode0) {
     const c = COPY[mode]; $('#auth').dataset.mode = mode; bigWords();
     card.querySelectorAll('.su').forEach(s => s.toggleAttribute('inert', mode === 'login'));
     card.querySelectorAll('.tabs a').forEach(a => a.dataset.m === mode ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    $('#aH').textContent = c.h; $('#aSub').textContent = c.sub;
+    $('#aH').textContent = c.h; updateShopMode();
     $('#aGo').innerHTML = `<span class="rl" data-t="${c.btn}">${c.btn}</span> <span aria-hidden="true">→</span>`;
     card.querySelector('.auth__alt').innerHTML = `${c.alt} <a href="${c.altH}" data-m="${c.altH.slice(1)}">${c.altA}</a>`;
     card.querySelector('.auth__alt a').onclick = e => { e.preventDefault(); setMode(e.currentTarget.dataset.m, true); };

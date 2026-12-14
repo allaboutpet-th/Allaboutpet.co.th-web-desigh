@@ -1,7 +1,7 @@
 // Pearl-Tea-style effects, adapted: foam dissolve, gooey pour, treat-pile physics, stickers
 import { bitImg } from './gl.js';
 import { sfx } from './sfx.js';
-import { dpr as DPR } from './perf.js';
+import { dpr as DPR, lite } from './perf.js';
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, lerp = (a, b, t) => a + (b - a) * t;
 
 /* ---------- foam dissolve: colour sheet breaks into growing bubbles ---------- */
@@ -101,17 +101,52 @@ export const hexRGB = (h, dark = 0) => [1, 3, 5].map(i => Math.round(parseInt(h.
 
 /* ---------- treat pile: rain from cursor, circle physics, grows on the floor ---------- */
 export class Pile {
-  constructor(canvas, kinds) { this.cv = canvas; this.c = canvas.getContext('2d'); this.kinds = kinds; this.B = []; this.max = innerWidth < 600 ? 36 : 100; this.resize(); }
-  resize() { const r = this.cv.getBoundingClientRect(), dpr = DPR(2); this.W = r.width; this.H = r.height; this.cv.width = this.W * dpr; this.cv.height = this.H * dpr; this.c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  constructor(canvas, kinds, touch = false) {
+    this.cv = canvas;
+    this.c = canvas.getContext('2d');
+    this.kinds = kinds;
+    this.touch = touch;
+    this.B = [];
+    this.nextKind = 0;
+    this.lastSpawn = -Infinity;
+    this.resize();
+  }
+  get compact() { return this.touch || this.W < 600 || lite(); }
+  get max() { return 8; }
+  get autoLimit() { return this.compact ? 1 : 2; }
+  canAdd(now) { return now - this.lastSpawn >= (this.compact ? 580 : 380); }
+  clear() {
+    this.B.length = 0;
+    this.c.clearRect(0, 0, this.W, this.H);
+  }
+  resize() { const r = this.cv.getBoundingClientRect(), dpr = DPR(1); this.W = r.width; this.H = r.height; this.cv.width = this.W * dpr; this.cv.height = this.H * dpr; this.c.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.U = this.H / 4.56; this.size = Math.min(this.H * .1, this.W * .19) * (this.W < 600 ? .85 : 1); }
-  add(x, y) {
+  add(x, y, now = performance.now()) {
+    if (!this.canAdd(now)) return false;
+    this.lastSpawn = now;
     sfx('kibble', { t: .25 });
-    const k = this.kinds[this.B.length % this.kinds.length], b = this.B.length >= this.max ? this.B.shift() : {};
-    Object.assign(b, { x: x + (Math.random() - .5) * 12, y, vx: (Math.random() - .5) * 40, vy: 0, a: (Math.random() - .5) * .5, va: 0, img: bitImg(k), born: performance.now(), r: this.size * .36 });
+    const k = this.kinds[this.nextKind++ % this.kinds.length];
+    const b = this.B.length >= this.max ? this.B.shift() : {};
+    Object.assign(b, { x: x + (Math.random() - .5) * 12, y, vx: (Math.random() - .5) * 40, vy: 0, a: (Math.random() - .5) * .5, img: bitImg(k), born: now, fadeAt: Infinity, r: this.size * .36 });
     this.B.push(b);
+    return true;
   }
   frame(dt, now) {
-    const d = Math.min(.05, dt / 1000), { B, W, H, U, c } = this;
+    const { B, W, H, U, c } = this;
+    if (!B.length) return;
+    const d = Math.min(.05, dt / 1000);
+    const fadeDuration = 180;
+    while (B.length && now >= B[0].fadeAt + fadeDuration) B.shift();
+    // Leave recent drops on screen while the four oldest fade together.
+    if (B.length && B[0].fadeAt === Infinity) {
+      if (B.length >= 6) {
+        for (let i = 0; i < 4; i++) B[i].fadeAt = now;
+      } else if (now - this.lastSpawn >= 1100) {
+        // Stagger leftovers so a small pile never vanishes all at once.
+        for (let i = 0; i < B.length; i++) B[i].fadeAt = now + i * 130;
+      }
+    }
+    c.clearRect(0, 0, W, H);
     for (const b of B) {
       b.vy = Math.min(2.2 * U, b.vy + 5 * U * d); b.x += b.vx * d; b.y += b.vy * d; 
       if (b.y > H - b.r) { b.y = H - b.r; b.vy *= -.05; b.vx *= .9; }
@@ -123,8 +158,15 @@ export class Pile {
       const o = (m - dd) / 2, nx = dx / dd, ny = dy / dd; a.x -= nx * o; a.y -= ny * o; e.x += nx * o; e.y += ny * o;
       const rv = (e.vx - a.vx) * nx + (e.vy - a.vy) * ny; if (rv < 0) { const q = rv * .5; a.vx += nx * q; a.vy += ny * q; e.vx -= nx * q; e.vy -= ny * q; }
     }
-    c.clearRect(0, 0, W, H);
-    for (const b of B) { const sc = Math.min(1, (now - b.born) / 200), z = this.size * sc; c.save(); c.translate(b.x, b.y); c.rotate(b.a); c.drawImage(b.img, -z / 2, -z / 2, z, z); c.restore(); }
+    for (const b of B) {
+      const age = Math.max(0, now - b.born), z = this.size * Math.min(1, age / 200);
+      c.save();
+      c.globalAlpha = Math.min(1, 1 - (now - b.fadeAt) / fadeDuration);
+      c.translate(b.x, b.y);
+      c.rotate(b.a);
+      c.drawImage(b.img, -z / 2, -z / 2, z, z);
+      c.restore();
+    }
   }
 }
 
