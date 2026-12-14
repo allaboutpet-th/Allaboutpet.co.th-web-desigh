@@ -1,4 +1,4 @@
-import { currentMember, leaveShop, connect, loginHere, socialStart, pendingSignup, signupAccept, signupCancel } from './shared-members.js';
+import { currentMember, leaveShop, connect, loginHere, socialStart, registerHere, pendingSignup, signupAccept, signupCancel } from './shared-members.js';
 /* Existing device accounts remain available separately from store accounts. */
 import { PRODUCTS, bitURL } from './data.js';
 import { RM, esc, toast } from './main.js';
@@ -101,7 +101,18 @@ export function mountAuth(app, mode0) {
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn--ink" id="ssYes">สมัครสมาชิก</button><button type="button" class="btn" id="ssNo">ไม่ใช่ตอนนี้</button></div></div>` : ''; })()}
         <button type="button" class="btn" data-provider="google">ดำเนินการด้วย Google</button>
         <button type="button" class="btn" style="background:#06c755;color:#101010" data-provider="line">ดำเนินการด้วย LINE</button>
-        <button type="button" class="btn btn--ink" id="shopLogin"></button>
+        <form id="shopSignup" novalidate style="display:grid;gap:2px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="fld"><label for="suFirst">ชื่อ</label><input id="suFirst" autocomplete="given-name" required maxlength="80"></div>
+          <div class="fld"><label for="suLast">นามสกุล</label><input id="suLast" autocomplete="family-name" required maxlength="80"></div></div>
+          <div class="fld"><label for="suUser">ชื่อผู้ใช้ <span class="opt">(ภาษาอังกฤษหรือตัวเลข 4–30 ตัว)</span></label><input id="suUser" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="30" placeholder="เช่น somjai88"></div>
+          <div class="fld"><label for="suPhone">เบอร์มือถือ</label><input id="suPhone" type="tel" inputmode="tel" autocomplete="tel-national" required maxlength="12" placeholder="08x-xxx-xxxx"></div>
+          <div class="fld"><label for="suMail">อีเมล <span class="opt">(ไม่บังคับ)</span></label><input id="suMail" type="email" inputmode="email" autocomplete="email" maxlength="120"></div>
+          <div class="fld"><label for="suPw">รหัสผ่าน <span class="opt">(อย่างน้อย 8 ตัว)</span></label><input id="suPw" type="password" autocomplete="new-password" required maxlength="256"></div>
+          <label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:6px 0;cursor:pointer"><input type="checkbox" id="suOk" style="width:20px;height:20px;flex:none;margin-top:2px;accent-color:#111"> ยอมรับนโยบายความเป็นส่วนตัวของร้าน และให้ร้านใช้ชื่อ เบอร์ และอีเมลนี้ดูแลสมาชิก</label>
+          <p id="suMsg" role="alert" style="color:#a31515;margin:0"></p>
+          <button type="submit" class="auth__go">สมัครสมาชิก →</button>
+        </form>
         <form id="shopCredentials">
           <div class="fld"><label for="shopUser">ชื่อผู้ใช้หรือเบอร์โทร</label>
           <input id="shopUser" name="login" autocomplete="username" autocapitalize="none" required maxlength="256"></div>
@@ -141,7 +152,21 @@ export function mountAuth(app, mode0) {
       };
       $('#ssNo').onclick = () => { signupCancel(); drawForm(); };
     }
-    $('#shopLogin').onclick = () => connect('register');
+    $('#shopSignup').onsubmit = async event => {
+      event.preventDefault();
+      const go = event.currentTarget.querySelector('[type=submit]'), msg = $('#suMsg');
+      if (go.disabled) return;
+      const v = id => $(id).value.trim();
+      const f = { firstName: v('#suFirst'), lastName: v('#suLast'), username: v('#suUser').toLowerCase(), phone: v('#suPhone').replace(/\D/g, ''), email: v('#suMail'), password: $('#suPw').value, consent: $('#suOk').checked };
+      const bad = !f.firstName || !f.lastName ? 'กรอกชื่อและนามสกุล' : !/^[a-z0-9][a-z0-9._-]{3,29}$/.test(f.username) ? 'ชื่อผู้ใช้ต้องเป็นภาษาอังกฤษหรือตัวเลข 4–30 ตัว'
+        : !/^0\d{8,9}$/.test(f.phone) ? 'ตรวจสอบเบอร์มือถืออีกครั้ง' : f.email && !/^\S+@\S+\.\S+$/.test(f.email) ? 'ตรวจสอบอีเมลอีกครั้ง'
+        : f.password.length < 8 ? 'รหัสผ่านต้องมีอย่างน้อย 8 ตัว' : !f.consent ? 'กรุณาติ๊กยอมรับนโยบายความเป็นส่วนตัว' : '';
+      if (bad) { msg.textContent = bad; return; }
+      go.disabled = true; msg.textContent = 'กำลังสมัครสมาชิก…';
+      try { await registerHere(f); tell(); toast('สมัครสมาชิกเรียบร้อย'); location.hash = 'profile'; }
+      catch (error) { msg.textContent = error.message; }
+      finally { go.disabled = false; }
+    };
     $('#shopCredentials').onsubmit = async event => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -208,8 +233,7 @@ export function mountAuth(app, mode0) {
   }
 
   function updateShopMode() {
-    $('#shopLogin').textContent = 'สมัครสมาชิกด้วยแบบฟอร์ม';
-    $('#shopLogin').style.display = mode === 'login' ? 'none' : '';
+    $('#shopSignup').style.display = mode === 'login' ? 'none' : 'grid';
     $('#shopCredentials').style.display = mode === 'login' ? 'block' : 'none';
     $('#deviceLogin').hidden = mode !== 'login';
     $('#deviceLogin').open = false;

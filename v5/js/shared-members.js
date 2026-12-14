@@ -81,6 +81,13 @@ async function useTicket(ticket, verifier) {
   member = data.member;
   expiry = data.expires;
 }
+/* sign-up form filled in on this site; the main site makes the member and returns a ticket */
+export async function registerHere(fields) {
+  const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const {ticket} = await api({...fields, action:'register', challenge:hex(new Uint8Array(digest))});
+  await useTicket(ticket, verifier);
+}
 export async function socialStart(provider) {
   const ids = await api({action:'social-ids'}, 12000);
   const id = ids[provider];
