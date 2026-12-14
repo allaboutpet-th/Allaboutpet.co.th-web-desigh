@@ -21,7 +21,8 @@ export async function connect(scope) {
   const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   sessionStorage.setItem('shop-pending', JSON.stringify({scope,verifier,until:Date.now()+600000}));
-  location.assign(origin + '/shop-link/#' + new URLSearchParams({scope,challenge:hex(new Uint8Array(digest))}));
+  // shop = this site's address, so the main site sends the customer back here (it only accepts the shops on its list)
+  location.assign(origin + '/shop-link/#' + new URLSearchParams({scope,challenge:hex(new Uint8Array(digest)),shop:location.origin}));
 }
 
 async function read(access) {
