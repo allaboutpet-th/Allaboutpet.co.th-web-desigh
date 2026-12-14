@@ -20,7 +20,6 @@ import { mountSpinDesk } from './spinDesk.js';
 import { mountBanners } from './bannerAdmin.js';
 import { mountHeroAdmin } from './heroAdmin.js';
 import { mountEventAdmin } from './eventAdmin.js';
-import { mountPayAdmin } from './payAdmin.js';
 import { kget, kset, kdel, remembered, setRemember } from './keep.js';
 import { store as spinStore } from './spinStore.js';
 let spinOff = null;
@@ -31,7 +30,7 @@ const who = () => session()?.name || 'พนักงาน';
 const session = () => { try { const s = JSON.parse(kget(AK)); return s && s.exp > Date.now() ? s : null; } catch { return null; } };
 /* the signed-in person, read fresh from the staff list so a changed role or a switched-off account applies at once */
 const me = () => { const s = session(); if (!s) return null; const r = staffAll()[s.u]; return r && r.on ? { u: s.u, ...r } : null; };
-const can = k => permsOf(me()).includes(k === 'pay' ? 'orders' : k === 'banners' || k === 'hero' || k === 'events' ? 'promos' : k === 'banners.edit' || k === 'hero.edit' || k === 'events.edit' ? 'promos.edit' : k);
+const can = k => permsOf(me()).includes(k === 'banners' || k === 'hero' || k === 'events' ? 'promos' : k === 'banners.edit' || k === 'hero.edit' || k === 'events.edit' ? 'promos.edit' : k);
 const log = (t, msg, ref = '') => logAct({ u: session()?.u || '', name: who(), t, msg, ref });
 
 /* chart palette: brand hues stepped down so they pass the contrast/CVD checks on white (validated), always outlined */
@@ -43,7 +42,7 @@ const thDT = t => new Date(t).toLocaleString('th-TH', { day: 'numeric', month: '
 const nice = v => { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
 const short = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(Math.round(n));
 const pill = o => { const k = statusKey(o); return `<span class="ast ast--${k}"><i aria-hidden="true">${ST[k].ic}</i>${ST[k].short}</span>`; };
-const TABS = [['dash', 'ภาพรวม', 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z'], ['orders', 'ออเดอร์', 'M4 7h16M4 12h16M4 17h10'], ['pay', 'ออเดอร์ LINE', 'M4 5h16v11H9l-5 4zM8 10h8'], ['products', 'สินค้า', 'M6 3h12l2 5v13H4V8zM4 8h16M10 12h4'], ['stock', 'สต็อก', 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'], ['customers', 'ลูกค้าและสมาชิก', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6'], ['promos', 'โปรโมชั่น', 'M20 12l-8 8-9-9V3h8zM7.5 7.5h.01'], ['hero', 'หน้าแรก', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'], ['banners', 'แบนเนอร์', 'M3 5h18v11H3zM7 20h10M9 9l3 3 4-4'], ['events', 'กิจกรรม', 'M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4M15 8.5h.01'], ['spin', 'วงล้อ 12.12', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4'], ['report', 'รายงาน', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8'], ['staff', 'ทีมงาน', 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20a6 6 0 0 1 12 0M14 14.5a6 6 0 0 1 8 5.5']];
+const TABS = [['dash', 'ภาพรวม', 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z'], ['orders', 'ออเดอร์', 'M4 7h16M4 12h16M4 17h10'], ['products', 'สินค้า', 'M6 3h12l2 5v13H4V8zM4 8h16M10 12h4'], ['stock', 'สต็อก', 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'], ['customers', 'ลูกค้าและสมาชิก', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6'], ['promos', 'โปรโมชั่น', 'M20 12l-8 8-9-9V3h8zM7.5 7.5h.01'], ['hero', 'หน้าแรก', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'], ['banners', 'แบนเนอร์', 'M3 5h18v11H3zM7 20h10M9 9l3 3 4-4'], ['events', 'กิจกรรม', 'M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4M15 8.5h.01'], ['spin', 'วงล้อ 12.12', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4'], ['report', 'รายงาน', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8'], ['staff', 'ทีมงาน', 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20a6 6 0 0 1 12 0M14 14.5a6 6 0 0 1 8 5.5']];
 const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /* ---------- easter egg: 5 taps on the logo paw, then a warp into the back office ---------- */
@@ -148,7 +147,7 @@ export function mountAdmin(app, tab = 'dash') {
     app.querySelectorAll('.adm__nav a').forEach(a => a.classList.toggle('on', a.dataset.t === st.tab));
     app.querySelectorAll('.adm__nav a').forEach(a => a.toggleAttribute('aria-current', a.dataset.t === st.tab));
     spinOff?.(); spinOff = null;
-    ({ dash, orders, products, stock: stockV, customers, promos, banners: () => mountBanners(M, { canEdit: can('promos.edit'), sheet, closeSheet, bar, ic, log }), hero: () => mountHeroAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), pay: () => mountPayAdmin(M, { bar }), events: () => mountEventAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), spin: spinV, report, staff: staffV })[st.tab]?.();
+    ({ dash, orders, products, stock: stockV, customers, promos, banners: () => mountBanners(M, { canEdit: can('promos.edit'), sheet, closeSheet, bar, ic, log }), hero: () => mountHeroAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), events: () => mountEventAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), spin: spinV, report, staff: staffV })[st.tab]?.();
     M().scrollTop = 0; window.scrollTo(0, 0);
   }
 
