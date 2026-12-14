@@ -13,7 +13,7 @@ import { sfx, hush } from './sfx.js';
 import { addrs, defAddr, saveAddr, LABELS, short } from './addr.js';
 
 /* ---------- orders ---------- */
-const okey = () => 'aap-orders-' + (me()?.phone || 'guest');
+const okey = () => 'aap-orders-' + (me()?.id || me()?.phone || 'guest');
 export const orders = () => { try { return JSON.parse(localStorage.getItem(okey())) || []; } catch { return []; } };
 const saveOrders = l => { try { localStorage.setItem(okey(), JSON.stringify(l.slice(0, 24))); } catch {} };
 const units = items => items.reduce((a, i) => a + i.q, 0);

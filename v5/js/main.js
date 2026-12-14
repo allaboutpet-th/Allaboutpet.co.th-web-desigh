@@ -157,9 +157,6 @@ const MENU = [['home', 'HOME', 'หน้าแรก', null, 'lamb'], ['shop', 
 function buildMenu() {
   $('#mnuList').innerHTML = MENU.map(([r, w, th, f, pk]) => `<li><a href="#${r}" data-r="${r}" data-pk="${pk}">${typeof f === 'number' ? `<span class="mnu__n" aria-label="${f} ${r === 'promos' ? 'โปร' : 'สาขา'}">${f}</span>` : f === 'ev' ? `<span class="mnu__n" aria-label="${eventList().length} กิจกรรม">${eventList().length}</span>` : f ? `<span class="mnu__n" aria-label="${PRODUCTS.filter(f).length} รายการ">${PRODUCTS.filter(f).length}</span>` : '<span class="mnu__n" aria-hidden="true">↖</span>'}<span class="mnu__w" aria-label="${w}">${[...w].map((c, k) => `<i style="--k:${k};transition-delay:${RM ? 0 : 250 + k * 30}ms">${c}</i>`).join('')}</span><span class="mnu__th">${th}</span></a></li>`).join('');
   $('#mnuTop').innerHTML = ['chicken', 'tuna', 'jerky'].map(id => { const p = byId(id); return `<a class="mtop" href="#p-${id}" style="--c:${p.color}"><img src="${thumb(id)}" alt=""><div><b>${p.en}</b><span>${p.th} · เริ่ม ${baht(p.sizes[0][1])}</span></div></a>`; }).join('');
-  const peek = $('#mnuPeek'); let px = 0, py = 0, lx = 0;
-  $('#mnu').addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; const v = Math.max(-25, Math.min(25, (px - lx) * .6)); lx = px; peek.style.left = px + 'px'; peek.style.top = py + 'px'; peek.style.rotate = v + 'deg'; });
-  $('#mnuList').querySelectorAll('a').forEach(a => { a.addEventListener('pointerenter', () => { peek.src = thumb(a.dataset.pk); peek.classList.add('on'); peek.style.scale = 1; }); a.addEventListener('pointerleave', () => { peek.classList.remove('on'); peek.style.scale = .6; }); });
   // a menu link that changes the page keeps the menu up; the page cover grows over it and the menu closes underneath
   $('#mnu').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; if (a.getAttribute('href') !== location.hash && !RM) menuLater = true; else openMenu(false); });
 }
@@ -173,7 +170,7 @@ function openMenu(o) {
   document.body.classList.toggle('menu-open', o); b.setAttribute('aria-expanded', o); m.setAttribute('aria-hidden', !o);
   b.setAttribute('aria-label', o ? 'ปิดเมนู' : 'เปิดเมนู');
   if (o) { lenis?.stop(); document.body.style.overflow = 'hidden'; setTimeout(() => m.querySelector('a')?.focus({ preventScroll: true }), 300); }
-  else { lenis?.start(); document.body.style.overflow = ''; $('#mnuPeek').classList.remove('on'); }
+  else { lenis?.start(); document.body.style.overflow = ''; }
 }
 $('#menuBtn').onclick = () => openMenu(!menuOpen);
 addEventListener('keydown', e => {
@@ -255,7 +252,7 @@ function drawAcct() {
   b.classList.toggle('in', !!u); i.textContent = u ? initial(u.name) : '';
   b.setAttribute('aria-label', u ? `บัญชีของ คุณ${firstName(u.name)}` : 'เข้าสู่ระบบ หรือ สมัครสมาชิก');
   // signed in: the customer's photo (from the profile page) is taped onto the card; it flies in each time the menu opens
-  let ph = ''; if (u) { try { ph = localStorage.getItem('aap-ava-' + u.phone) || ''; } catch {} }
+  let ph = ''; if (u) { try { ph = localStorage.getItem('aap-ava-' + (u.id || u.phone)) || ''; } catch {} }
   m.classList.toggle('has-ph', !!u);
   m.innerHTML = u ? `<b>บัญชีของฉัน</b><span>คุณ${esc(firstName(u.name))}</span><span class="mnu__ph" aria-hidden="true">${ph ? `<img src="${ph}" alt="">` : `<em>${esc(initial(u.name))}</em>`}<i class="mnu__pht"></i></span>` : '<b>เข้าสู่ระบบ</b><span>หรือสมัครสมาชิก กรอกแค่ 4 ช่อง</span>';
 }

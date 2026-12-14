@@ -3,7 +3,7 @@
 import { me } from './auth.js';
 
 export const LABELS = ['บ้าน', 'ที่ทำงาน', 'อื่นๆ'];
-const key = () => 'aap-addr-' + (me()?.phone || 'guest');
+const key = () => 'aap-addr-' + (me()?.id || me()?.phone || 'guest');
 export function addrs() { try { const l = JSON.parse(localStorage.getItem(key())) || []; return l.sort((a, b) => (b.def ? 1 : 0) - (a.def ? 1 : 0)); } catch { return []; } }
 const put = l => { try { localStorage.setItem(key(), JSON.stringify(l.slice(0, 8))); } catch {} };
 const norm = s => (s || '').trim().replace(/\s+/g, ' ');

@@ -19,9 +19,9 @@ export function mountProfile(app) {
       <div class="pfx__cta"><a class="auth__go" href="#login">เข้าสู่ระบบ →</a><a class="auth__ghost" href="#signup">สมัครสมาชิก</a></div></div></section>`;
     return { destroy() {} };
   }
-  const prof = load(u.phone), sd = seedOf(u.phone), favs = ['chicken', 'tuna', 'salmon', 'jerky', 'duck'].sort((a, b) => ((seedOf(a) + sd) % 7) - ((seedOf(b) + sd) % 7));
+  const prof = load(u.id || u.phone), sd = seedOf(u.id || u.phone), favs = ['chicken', 'tuna', 'salmon', 'jerky', 'duck'].sort((a, b) => ((seedOf(a) + sd) % 7) - ((seedOf(b) + sd) % 7));
   const stats = [['chicken', 6 + sd % 30, 'ถุงที่สั่ง'], ['jerky', 3 + sd % 18, 'ขนมที่ให้น้อง'], ['tuna', 1 + sd % 4, 'สาขาที่แวะ']];
-  let fav = 0, ava = localStorage.getItem(avaKey(u.phone)) || '';
+  let fav = 0, ava = localStorage.getItem(avaKey(u.id || u.phone)) || '';
   const petLine = () => prof.pet ? `${prof.type === 'cat' ? 'ทาสของ' : 'เจ้าของ'}น้อง${prof.pet} · ${prof.type === 'cat' ? 'น้องแมว' : 'น้องหมา'}` : 'ยังไม่ได้ใส่ชื่อน้อง แตะ "ข้อมูลน้อง" ด้านล่าง';
 
   const paw = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="27" rx="8" ry="7"/><circle cx="9" cy="17" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="24" cy="9" r="4"/><circle cx="31" cy="17" r="4"/></svg>`;
@@ -74,7 +74,7 @@ export function mountProfile(app) {
       const s = Math.min(1, SIDE / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); url = cv.toDataURL('image/jpeg', .85);
     }
-    try { localStorage.setItem(avaKey(u.phone), url); } catch { return msg('พื้นที่เก็บในเบราว์เซอร์เต็ม ลองรูปที่เล็กกว่านี้'); }
+    try { localStorage.setItem(avaKey(u.id || u.phone), url); } catch { return msg('พื้นที่เก็บในเบราว์เซอร์เต็ม ลองรูปที่เล็กกว่านี้'); }
     ava = url; const hero = $('#pfHero'); hero.querySelector('.pf__def, .pf__ava')?.remove();
     const im = document.createElement('img'); im.className = 'pf__ava'; im.alt = 'รูปโปรไฟล์'; im.src = url; hero.prepend(im); toast('เปลี่ยนรูปโปรไฟล์แล้ว');
   };
@@ -84,7 +84,7 @@ export function mountProfile(app) {
     setTimeout(() => { im.src = thumb(p.id); $('#pfFavN').textContent = p.th; $('#pfFav').style.setProperty('--c', p.color); $('#pfFavC').textContent = `สั่งไปแล้ว ${2 + (sd + fav * 7) % 20} ครั้ง`; }, RM ? 0 : 140); };
   let type = prof.type || 'dog';
   app.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { type = b.dataset.ty; app.querySelectorAll('[data-ty]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-  $('#pfPet').onsubmit = e => { e.preventDefault(); prof.pet = $('#pfPetN').value.trim(); prof.type = type; localStorage.setItem(profKey(u.phone), JSON.stringify(prof)); $('#pfSub').textContent = petLine(); toast('บันทึกข้อมูลน้องแล้ว'); };
+  $('#pfPet').onsubmit = e => { e.preventDefault(); prof.pet = $('#pfPetN').value.trim(); prof.type = type; localStorage.setItem(profKey(u.id || u.phone), JSON.stringify(prof)); $('#pfSub').textContent = petLine(); toast('บันทึกข้อมูลน้องแล้ว'); };
   $('#pfOut').onclick = () => signOut(() => { location.hash = 'home'; });
   /* ---------- my addresses: the same book checkout fills from ---------- */
   let editing = null, sureT = 0;

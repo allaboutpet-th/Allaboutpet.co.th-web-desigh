@@ -100,7 +100,7 @@ function render(app, db) {
   /* ---------- one spin per account (phone). The record comes from the store, so it holds across devices with Supabase ---------- */
   let myRec = null, myFor = null;
   const mine = () => { const u = me(); return u && myFor === u.phone ? myRec : null; };
-  const refreshMine = async () => { const u = me(); myFor = u?.phone || null; myRec = u ? await store.webMine(u.phone).catch(() => null) : null; if (app.isConnected) cta(); };
+  const refreshMine = async () => { const u = me(); myFor = u?.phone || null; myRec = u?.phone ? await store.webMine(u.phone).catch(() => null) : null; if (app.isConnected) cta(); };
   const cta = () => {
     const u = me(), r = mine(), bn = esc(db.branches[br].name);
     const ic = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -123,7 +123,7 @@ function render(app, db) {
     winPop({ kicker: r.st === 'done' ? 'รับของแล้ว' : 'รางวัลของคุณ', title: r.itemName, item: x, color: tint(T), sub: r.st === 'done' ? 'ขอบคุณที่ร่วมสนุก' : `แสดงโค้ดนี้ที่สาขา${b}`, code: r.bill, codeNote: until + b }); };
 
   async function spin() {
-    const u = me(); if (busy) return; if (!u) return login(); if (mine()) return showMine();
+    const u = me(); if (busy) return; if (!u) return login(); if (!u.phone) return toast('กรุณาเพิ่มเบอร์โทรในบัญชีร้านก่อนหมุนวงล้อ'); if (mine()) return showMine();
     busy = true; const lock = on => app.querySelectorAll('.spp__tabs button, #sppCta button').forEach(b => b.disabled = on); lock(true); res.className = 'spp__res';
     let out; try { out = await store.webSpin({ phone: u.phone, name: u.name, b: br }); }
     catch (e) { busy = false; lock(false); sfx('error'); toast(e.message); return refreshMine(); }
