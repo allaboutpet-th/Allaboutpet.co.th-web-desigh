@@ -3158,3 +3158,9 @@ body.menu-open.has-bar .hd{top:0}
 .pya__dl{margin:0;padding-left:20px;font-size:14px}
 .pya__pin{display:grid;gap:10px;max-width:360px}
 .pya__pin input{height:48px;border:var(--line);padding:0 14px;font-size:16px}
+
+/* 12.12 desk: a branch with its own LINE OA */
+.spd__warn{margin:0 0 10px;padding:10px 12px;background:#FFF1EE;border-left:4px solid #B3261E;font-size:14px;font-weight:600}
+.spd__line{margin-top:22px;padding-top:16px;border-top:2px dashed #0002;display:grid;gap:10px;max-width:640px}
+.spd__line h3{margin:0;font-size:18px}
+.spd__line input{min-width:0;width:100%}
