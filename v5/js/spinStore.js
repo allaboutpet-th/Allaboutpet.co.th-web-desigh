@@ -120,9 +120,22 @@ export const store = {
     if (cloud) return rpc('spin_points_qr', { p_token: tk(), p_id: id });
     const d = load(), r = findRec(d, id);
     if (r.st !== 'pts' || !r.pts) throw new Error('รายการนี้ให้แต้มไปแล้ว หรือไม่ใช่รางวัลแต้ม');
-    const url = LOCAL_QR[r.pts]; if (!url) throw new Error(`ยังไม่ได้ตั้งค่า QR สำหรับ ${r.pts} แต้ม`);
+    const own = d.line?.[r.b]?.q?.[r.pts - 1], url = own || LOCAL_QR[r.pts]; if (!url) throw new Error(`ยังไม่ได้ตั้งค่า QR สำหรับ ${r.pts} แต้ม`);
     r.qrViews = (r.qrViews || 0) + 1; r.qrAt = Date.now(); persist(d);
-    return { url, pts: r.pts, views: r.qrViews, record: r };
+    return { url, oa: own ? d.line[r.b].oa : null, pts: r.pts, views: r.qrViews, record: r };
+  },
+  /* per-branch LINE OA: { branch: { oa, cards, q? } } (q = the 4 point links, managers only). Empty before the SQL is run. */
+  async lineSetup() {
+    if (cloud) return rpc('spin_line_setup', { p_token: tk() }).catch(e => { if (/spin_line_setup/.test(e.message)) return {}; throw e; });
+    const l = load().line || {}; return Object.fromEntries(Object.entries(l).map(([b, x]) => [b, { oa: x.oa || null, cards: (x.q || []).filter(Boolean).length, q: x.q || [null, null, null, null] }]));
+  },
+  async lineSave(b, oa, q) {
+    if (cloud) return rpc('spin_line_save', { p_token: tk(), p_branch: b, p_oa: oa, p_q: q });
+    let o = String(oa || '').trim().toLowerCase(); if (o && o[0] !== '@') o = '@' + o;
+    if (o && !/^@[a-z0-9._-]{3,30}$/.test(o)) throw new Error('LINE ID ของ OA ไม่ถูกต้อง (เช่น @378vocgx)');
+    const qq = q.map(x => String(x || '').trim() || null);
+    qq.forEach((x, i) => { if (x && !/^https:\/\/liff\.line\.me\//.test(x)) throw new Error(`ลิงก์ QR ${i + 1} แต้ม ต้องขึ้นต้นด้วย https://liff.line.me/`); });
+    const d = load(); d.line = { ...(d.line || {}), [b]: { oa: o || null, q: qq } }; persist(d); return this.lineSetup();
   },
   async pointsDone(id, by) {
     if (cloud) return rpc('spin_points_done', { p_token: tk(), p_id: id });

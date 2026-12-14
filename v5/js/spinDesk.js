@@ -32,15 +32,18 @@ function customers(db) {
 export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   let db = null, br = null, real = true, busy = false, rot = 0, pane = 'pts', big = false, choice = null, pendingFile = null;
   let q = '', lf = 'all', openCust = null, alive = true, poll = 0, pin = '';
+  let line = {}, lineB = null; /* per-branch LINE OA, the branch whose links are being edited */
   let od = null, odB = null, obi = 0; /* odds draft for branch odB, selected band */
   const form = { bill: '', amount: '', staff: who || store.session()?.name || '', phone: '', name: '' };
   const S = () => store.session();
   const mgr = () => canEdit && (!store.cloud || S()?.role === 'manager');
   const B = () => db.branches[br];
+  const oaOf = b => line[b]?.oa || null;
   const fail = e => { sfx('error'); if (e?.auth) { db = null; paint(); } toast(e?.message || 'ทำรายการไม่สำเร็จ'); };
 
   async function refresh() {
     try { db = await store.desk(); } catch (e) { if (e.auth) { db = null; return paint(); } toast(e.message); return; }
+    line = await store.lineSetup().catch(() => line);
     const own = S()?.branch;
     if (!br) { try { br = localStorage.getItem(BK); } catch {} }
     if (own && db.branches[own]) br = own;
@@ -127,7 +130,8 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
 
   const who2 = r => r.src === 'web' ? `ออนไลน์${r.name ? ' · ' + esc(r.name) : ''}` : esc(r.staff || '');
   const paneP = l => { l = l.filter(hit).slice().sort((a, b) => b.at - a.at);
-    return `<p class="spd__hint">ลูกค้ายื่นมือถือมา: ① เปิด QR ของรายการนั้นให้สแกนด้วย LINE แล้วกด "สแกนแล้ว" (QR ซ่อนเองใน 60 วิ เปิดไม่ได้อีกหลังยืนยัน) ② จอจะขึ้น QR แอดไลน์ บอกลูกค้าส่งสลิปในแชทเพื่อรับแต้มเพิ่ม</p>` + (l.length ? `<ul class="spd__q">${l.map(r => `<li><span class="spd__pt disp" style="--c:${TIERS['p' + Math.min(3, r.pts)]?.c}">+${r.pts}</span><div><b>${r.src === 'web' ? 'โค้ด' : 'รายการ'} ${esc(r.bill)}</b><small>${esc(db.branches[r.b]?.name || r.b)} · ${tm(r.at)} · ${who2(r)}${r.acct ? ` · ${esc(r.acct)}` : ''}${r.qrViews ? ` · <i class="spd__tag">เปิด QR แล้ว ${r.qrViews} ครั้ง</i>` : ''}</small></div><div class="spd__acts"><button type="button" class="abtn line" data-qr="${esc(r.id)}">${ic('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2')}แสดง QR</button>${r.qrViews ? `<button type="button" class="abtn sm" data-ok="${esc(r.id)}">สแกนแล้ว</button>` : ''}</div></li>`).join('')}</ul>` : `<p class="empty">${q ? 'ไม่พบรายการที่ค้นหา' : 'ไม่มีแต้มรอสแกน'}</p>`); };
+    const L = line[br], miss = L?.oa && L.cards < 4 ? `<p class="spd__warn" role="note">สาขา${esc(B().name)} ใช้ LINE OA ${esc(L.oa)} แต่ตั้ง QR รับแต้มไว้ ${L.cards}/4 ค่า ${mgr() ? 'ใส่ลิงก์ที่แท็บ "ตั้งค่า"' : 'แจ้งผู้จัดการให้ใส่ลิงก์'} ระหว่างนี้แต้มค่าที่ยังไม่ได้ตั้งจะเข้า OA หลัก @514zlsyy</p>` : '';
+    return miss + `<p class="spd__hint">ลูกค้ายื่นมือถือมา: ① เปิด QR ของรายการนั้นให้สแกนด้วย LINE แล้วกด "สแกนแล้ว" (QR ซ่อนเองใน 60 วิ เปิดไม่ได้อีกหลังยืนยัน) ② จอจะขึ้น QR แอดไลน์ บอกลูกค้าส่งสลิปในแชทเพื่อรับแต้มเพิ่ม</p>` + (l.length ? `<ul class="spd__q">${l.map(r => `<li><span class="spd__pt disp" style="--c:${TIERS['p' + Math.min(3, r.pts)]?.c}">+${r.pts}</span><div><b>${r.src === 'web' ? 'โค้ด' : 'รายการ'} ${esc(r.bill)}</b><small>${esc(db.branches[r.b]?.name || r.b)} · ${tm(r.at)} · ${who2(r)}${r.acct ? ` · ${esc(r.acct)}` : ''}${r.qrViews ? ` · <i class="spd__tag">เปิด QR แล้ว ${r.qrViews} ครั้ง</i>` : ''}</small></div><div class="spd__acts"><button type="button" class="abtn line" data-qr="${esc(r.id)}">${ic('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2')}แสดง QR</button>${r.qrViews ? `<button type="button" class="abtn sm" data-ok="${esc(r.id)}">สแกนแล้ว</button>` : ''}</div></li>`).join('')}</ul>` : `<p class="empty">${q ? 'ไม่พบรายการที่ค้นหา' : 'ไม่มีแต้มรอสแกน'}</p>`); };
   const paneW = (_, l) => { l = l.filter(hit);
     return `<p class="spd__hint">สมาชิกที่หมุนออนไลน์แล้วเลือกรับของที่สาขา${esc(B().name)} ตรวจโค้ดกับมือถือลูกค้า แล้วกดมอบของ</p>` + (l.length ? `<ul class="spd__q">${l.map(r => { const x = B().items.find(y => y.id === r.item) || { id: r.item, emoji: r.emoji }; return `<li>${picHTML(x, 'sm')}<div><b>${esc(r.itemName)}</b><small>โค้ด <b>${esc(r.bill)}</b> · ${who2(r)} · ${esc(r.acct || '')}</small></div><button type="button" class="abtn y" data-give="${esc(r.id)}">มอบของแล้ว</button></li>`; }).join('')}</ul>` : `<p class="empty">${q ? 'ไม่พบรายการที่ค้นหา' : 'ไม่มีของรอรับ'}</p>`); };
   const paneC = (_, __, cs) => { const l = cs.filter(c => !q || norm(c.phone).includes(norm(q)) || norm(c.name).includes(norm(q)));
@@ -200,8 +204,14 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   }
   const paneL = () => { const l = db.records.filter(r => r.real !== false).filter(hit).filter(r => lf === 'all' || (lf === 'pts' ? r.pts : lf === 'gift' ? !r.pts : lf === 'web' ? r.src === 'web' : ['choose', 'won', 'pts'].includes(r.st))).slice().sort((a, b) => b.at - a.at);
     return l.length ? `<div class="spd__tbl"><table><thead><tr><th>เวลา</th><th>สาขา</th><th>รายการ / โค้ด</th><th>ยอด</th><th>ลูกค้า</th><th>ผล</th><th>สถานะ</th><th>พนักงาน</th></tr></thead><tbody>${l.slice(0, 300).map(r => `<tr><td>${tm(r.at)}</td><td>${esc(db.branches[r.b]?.name || r.b)}</td><td>${esc(r.bill)}</td><td>${r.amount == null ? 'ออนไลน์' : '฿' + fmt(r.amount)}</td><td>${esc(r.name || '')} ${esc(r.acct || '')}</td><td>${esc(resultOf(r))}</td><td><i class="spd__tag${['pts-ok', 'done'].includes(r.st) ? ' ok' : ''}">${ST[r.st] || r.st}</i>${r.qrViews ? ` <small>QR ${r.qrViews}×</small>` : ''}</td><td>${esc(r.okBy || r.givenBy || r.staff || '')}</td></tr>`).join('')}</tbody></table></div>${l.length > 300 ? `<p class="spd__hint">แสดง 300 จาก ${fmt(l.length)} รายการ ดาวน์โหลด Excel เพื่อดูทั้งหมด</p>` : ''}` : `<p class="empty">${q || lf !== 'all' ? 'ไม่พบรายการ' : 'ยังไม่มีการใช้สิทธิ์จริง'}</p>`; };
+  const lineBox = () => { const L = line[br] || {}, q = L.q || [null, null, null, null];
+    return `<section class="spd__line" aria-labelledby="spdLnH"><h3 id="spdLnH">LINE OA ของสาขา${esc(B().name)}</h3>
+      <p class="spd__hint">เว้นว่าง = ใช้ OA หลัก @514zlsyy · ลิงก์ QR รับแต้มเอามาจาก LINE OA Manager ของ OA สาขา → บัตรสะสมแต้ม → QR โค้ดมอบแต้ม → เลือกจำนวนแต้ม → คัดลอก URL</p>
+      <label class="spd__f"><span>LINE ID ของ OA</span><input id="spdOa" autocomplete="off" spellcheck="false" placeholder="@514zlsyy (OA หลัก)" value="${esc(L.oa || '')}"></label>
+      ${[1, 2, 3, 4].map(n => `<label class="spd__f"><span>ลิงก์ QR รับ ${n} แต้ม</span><input id="spdQ${n}" type="url" autocomplete="off" spellcheck="false" placeholder="https://liff.line.me/…" value="${esc(q[n - 1] || '')}"></label>`).join('')}
+      <button type="button" class="abtn y" data-act="saveLine">บันทึก LINE OA สาขา${esc(B().name)}</button></section>`; };
   const paneSet = () => mgr() ? `<div class="spd__addg"><label class="spd__f"><span>ยอดซื้อขั้นต่ำ (บาท)</span><input id="spdTh" type="number" min="0" step="1" value="${db.threshold}"></label><label class="spd__f"><span>วันที่กิจกรรม</span><input id="spdDate" type="date" value="${esc(db.date)}"></label>
-      <label class="spd__f"><span>หมุนออนไลน์</span><select id="spdWeb"><option value="1"${db.webOpen !== false ? ' selected' : ''}>เปิด</option><option value="0"${db.webOpen === false ? ' selected' : ''}>ปิด</option></select></label></div><button type="button" class="abtn y" data-act="saveSet">บันทึกการตั้งค่า</button>` : `<p class="spd__hint">${store.cloud ? 'แก้การตั้งค่าได้ด้วย PIN ผู้จัดการ' : 'บัญชีของคุณดูได้อย่างเดียว'}</p>`;
+      <label class="spd__f"><span>หมุนออนไลน์</span><select id="spdWeb"><option value="1"${db.webOpen !== false ? ' selected' : ''}>เปิด</option><option value="0"${db.webOpen === false ? ' selected' : ''}>ปิด</option></select></label></div><button type="button" class="abtn y" data-act="saveSet">บันทึกการตั้งค่า</button>` + lineBox() : `<p class="spd__hint">${store.cloud ? 'แก้การตั้งค่าได้ด้วย PIN ผู้จัดการ' : 'บัญชีของคุณดูได้อย่างเดียว'}</p>`;
 
   function wire() {
     const $ = s => root.querySelector(s);
@@ -225,7 +235,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
 
   async function act(a) {
     const $ = s => root.querySelector(s);
-    if (a === 'join') { sfx('pop'); log('spin', 'เปิด QR แอดไลน์ (ลูกค้าใหม่)'); slipPop({ mode: 'join' }); return; }
+    if (a === 'join') { sfx('pop'); log('spin', 'เปิด QR แอดไลน์ (ลูกค้าใหม่)'); slipPop({ mode: 'join', oa: oaOf(br) }); return; }
     if (a === 'big') { big = !big; sfx('toggle'); paint(); if (big) $('#spdGo').focus(); return; }
     if (a === 'choose') return openChoose();
     if (a === 'sync') { await refresh(); return toast('อัปเดตข้อมูลล่าสุดแล้ว'); }
@@ -250,6 +260,8 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
           o.bands.sort((p, c) => p.min - c.min); o.bands[0].min = 0; }
         const out = o.mode === 'tier' ? { mode: 'tier', bands: o.bands.map(x => ({ min: x.min, w: Object.fromEntries(oddsKeys(br).map(k => [k, r1(+x.w[k] || 0)])) })) } : { mode: 'equal' };
         await store.setOdds(br, out, who); log('spin', `ตั้งโอกาส ${o.mode === 'tier' ? `ตามระดับ ${out.bands.length} ขั้น` : 'เท่ากันทุกช่อง'} (${B().name})`); sfx('bell'); toast('บันทึกโอกาสแล้ว'); od = null; return refresh(); }
+      if (a === 'saveLine') { const oa = $('#spdOa').value, qs = [1, 2, 3, 4].map(n => $('#spdQ' + n).value);
+        line = await store.lineSave(br, oa, qs); const L = line[br]; log('spin', `ตั้ง LINE OA สาขา${B().name}: ${L?.oa || 'OA หลัก'} · QR แต้ม ${L?.cards || 0}/4`); sfx('bell'); toast('บันทึก LINE OA ของสาขาแล้ว'); return paint(); }
       if (a === 'saveSet') { const th = Math.round(+$('#spdTh').value), d = $('#spdDate').value, webOpen = $('#spdWeb').value === '1';
         if (!(th >= 0)) return toast('ยอดขั้นต่ำไม่ถูกต้อง'); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return toast('เลือกวันที่กิจกรรม');
         await store.setSettings({ threshold: th, date: d, webOpen }); log('spin', `ตั้งค่าขั้นต่ำ ฿${th} วันที่ ${d} ออนไลน์${webOpen ? 'เปิด' : 'ปิด'}`); toast('บันทึกการตั้งค่าแล้ว'); return refresh(); }
@@ -261,14 +273,14 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (document.querySelector('.spq')) return;
     let r; try { r = await store.pointsQr(id); } catch (e) { fail(e); return refresh(); }
     log('spin', `เปิด QR LINE +${r.pts} แต้ม ${r.record.bill} (ครั้งที่ ${r.views})`, r.record.bill); sfx('pop');
-    qrPop({ pts: r.pts, url: r.url, views: r.views, bill: r.record.bill,
+    qrPop({ pts: r.pts, url: r.url, oa: r.oa, views: r.views, bill: r.record.bill,
       onDone: () => ptsDone(id, true),
-      onAgain: async () => { const n = await store.pointsQr(id); log('spin', `เปิด QR LINE อีกครั้ง ${n.record.bill} (ครั้งที่ ${n.views})`, n.record.bill); return { url: n.url, views: n.views }; },
+      onAgain: async () => { const n = await store.pointsQr(id); log('spin', `เปิด QR LINE อีกครั้ง ${n.record.bill} (ครั้งที่ ${n.views})`, n.record.bill); return { url: n.url, oa: n.oa, views: n.views }; },
       onError: fail, onClose: () => refresh() });
   }
   async function ptsDone(id, fromPop) {
     try { const r = await store.pointsDone(id, who); log('spin', `ลูกค้าสแกนรับ +${r.pts} แต้ม ${r.bill}`, r.bill); sfx('bell'); toast(`ให้ +${r.pts} แต้ม แล้ว (${r.bill})`);
-      slipPop({ mode: 'slip', pts: r.pts, bill: r.bill }); }
+      slipPop({ mode: 'slip', pts: r.pts, bill: r.bill, oa: oaOf(r.b || br) }); }
     catch (e) { if (fromPop) throw e; fail(e); }
     if (!fromPop) refresh();
   }

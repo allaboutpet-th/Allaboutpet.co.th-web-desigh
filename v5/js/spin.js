@@ -196,7 +196,7 @@ export function qrPop(o) {
   const draw = () => {
     el.innerHTML = `<div class="spq__card" style="--c:${T.c}">
       <button type="button" class="spq__x" data-close aria-label="ปิด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      <p class="spq__k"><span>LINE OA · ALLABOUTPET</span><span>${escH(cur.bill)}</span></p>
+      <p class="spq__k"><span>LINE OA · ALLABOUTPET${cur.oa ? ' ' + escH(cur.oa) : ''}</span><span>${escH(cur.bill)}</span></p>
       <h2 id="spqH" class="spq__h"><b class="disp">+${cur.pts}</b> แต้ม <small>สแกนด้วยกล้องหรือแอป LINE</small></h2>
       <div class="spq__qr${left <= 0 ? ' off' : ''}">${left > 0 ? qrSVG(cur.url) : '<p>ซ่อน QR แล้ว<br><small>กดแสดงอีกครั้งถ้าลูกค้ายังไม่ได้สแกน</small></p>'}</div>
       <p class="spq__meta">${left > 0 ? `<span class="spq__t" aria-live="off">ซ่อนอัตโนมัติใน <b>${left}</b> วิ</span>` : ''}<span>เปิดครั้งที่ ${cur.views}${cur.views > 1 ? ' · ตรวจสอบก่อนให้สแกนซ้ำ' : ''}</span></p>
@@ -215,18 +215,19 @@ export function qrPop(o) {
 
 /* Step 2 after a points scan, or "join" for a customer who is not a member yet: a QR that opens the shop's LINE OA.
    It is the public add-friend link, so it does not time out and is not counted.
-   o: { mode: 'slip' | 'join', pts, bill, onClose } */
+   o: { mode: 'slip' | 'join', pts, bill, oa, onClose }: oa = the branch's own OA (e.g. จุฬา @378vocgx), else the main one */
 export function slipPop(o = {}) {
   document.querySelector('.spq.slip')?.remove();
   const join = o.mode === 'join', el = document.createElement('div');
+  const oa = o.oa || LINE_OA.id, url = oa === LINE_OA.id ? LINE_OA.url : `https://line.me/R/ti/p/${oa}`;
   el.className = 'spq slip'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'spqS');
   el.innerHTML = `<div class="spq__card">
       <button type="button" class="spq__x" data-close aria-label="ปิด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      <p class="spq__k"><span>LINE OA · ALLABOUTPET ${escH(LINE_OA.id)}</span><span>${join ? 'สมาชิกใหม่' : 'ขั้นที่ 2/2'}</span></p>
+      <p class="spq__k"><span>LINE OA · ALLABOUTPET ${escH(oa)}</span><span>${join ? 'สมาชิกใหม่' : 'ขั้นที่ 2/2'}</span></p>
       ${join ? '' : `<ol class="spq__steps" aria-label="ขั้นตอน"><li class="ok"><i>✓</i>สแกนรับ +${escH(o.pts || '')} แต้มแล้ว</li><li class="on"><i>2</i>ส่งสลิปรับแต้มเพิ่ม</li></ol>`}
       <h2 id="spqS" class="spq__h spq__h--s">${join ? 'สแกนแอดไลน์ <small>เป็นสมาชิกแล้วสะสมแต้มได้ทันที</small>' : 'ส่งสลิปรับแต้มเพิ่ม <small>สแกนเพื่อเปิดแชท LINE OA</small>'}</h2>
-      <div class="spq__qr">${qrSVG(LINE_OA.url, 'QR แอด LINE OA ALLABOUTPET')}</div>
-      <div class="spq__say"><b>บอกลูกค้า</b><p>${join ? `“สแกนเพื่อแอดไลน์ร้าน ${escH(LINE_OA.id)} แล้วส่งรูปสลิปในแชท รับแต้มสะสมได้เลยค่ะ”` : `“สแกนแอดไลน์ร้าน แล้วส่งรูปสลิปในแชท รับแต้มเพิ่มตามยอดซื้อค่ะ”`}</p></div>
+      <div class="spq__qr">${qrSVG(url, 'QR แอด LINE OA ALLABOUTPET ' + oa)}</div>
+      <div class="spq__say"><b>บอกลูกค้า</b><p>${join ? `“สแกนเพื่อแอดไลน์ร้าน ${escH(oa)} แล้วส่งรูปสลิปในแชท รับแต้มสะสมได้เลยค่ะ”` : `“สแกนแอดไลน์ร้าน แล้วส่งรูปสลิปในแชท รับแต้มเพิ่มตามยอดซื้อค่ะ”`}</p></div>
       <div class="spq__act"><button type="button" class="spq__ok" data-x>${join ? 'เสร็จแล้ว' : 'บอกลูกค้าแล้ว เสร็จสิ้น'}</button></div>
     </div>`;
   const key = e => { if (e.key === 'Escape') close(); };
