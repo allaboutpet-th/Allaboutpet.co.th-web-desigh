@@ -11,6 +11,8 @@ import { applyCode } from './codes.js';
 import { statusKey, statusTh, moveStock, trackOf, CARRIERS } from './ops.js';
 import { sfx, hush } from './sfx.js';
 import { addrs, defAddr, saveAddr, LABELS, short } from './addr.js';
+import { cloud, rpc } from './spinStore.js';
+import { LINE_OA } from './spinConfig.js';
 
 /* ---------- orders ---------- */
 const okey = () => 'aap-orders-' + (me()?.id || me()?.phone || 'guest');
@@ -18,7 +20,22 @@ export const orders = () => { try { return JSON.parse(localStorage.getItem(okey(
 const saveOrders = l => { try { localStorage.setItem(okey(), JSON.stringify(l.slice(0, 24))); } catch {} };
 const units = items => items.reduce((a, i) => a + i.q, 0);
 const thDate = t => new Date(t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
-const statusOf = statusTh;
+/* orders paid through LINE live on Supabase (shop_orders): o.cloud holds the server status, o.key reads it back */
+const CLOUD_ST = { 'awaiting-payment': 'new', 'slip-check': 'new', cod: 'new', paid: 'packing', shipped: 'shipping', done: 'done', cancelled: 'cancelled' };
+const CLOUD_TH = { 'awaiting-payment': 'รอชำระผ่าน LINE', 'slip-check': 'ร้านกำลังตรวจสลิป', paid: 'ชำระแล้ว กำลังเตรียมของ' };
+const statusOf = o => CLOUD_TH[o.cloud] || statusTh(o);
+export const payLink = o => `https://line.me/R/oaMessage/${encodeURIComponent(LINE_OA.id)}/?${encodeURIComponent('ชำระออเดอร์ ' + o.no)}`;
+/* ask the server for the latest status of this browser's LINE orders; true when something changed */
+export async function refreshCloudOrders(only) {
+  if (!cloud) return false;
+  const l = orders(); let changed = false;
+  await Promise.all(l.filter(o => o.cloud && o.key && (!only || o.no === only) && !['done', 'cancelled'].includes(o.cloud)).map(async o => {
+    const r = await rpc('shop_order_status', { p_no: o.no, p_key: o.key }).catch(() => null);
+    if (r?.status && r.status !== o.cloud) { o.cloud = r.status; o.st = CLOUD_ST[r.status]; changed = true; }
+  }));
+  if (changed) saveOrders(l);
+  return changed;
+}
 /* tracking number the shop entered in the back office, with a copy button */
 const trackHTML = o => { const t = o.how === 'home' && trackOf(o); return t ? `<p class="bxp__trk"><span>${CARRIERS[t.c].th}</span><b>${t.no}</b><button type="button" data-copytrk="${t.no}">คัดลอกเลขพัสดุ</button></p>` : ''; };
 
@@ -304,7 +321,7 @@ export function mountCart(app) {
   const wait = ms => new Promise(res => setTimeout(res, RM || qk ? 0 : ms));
   const glideP = (kind, g, dur) => new Promise(res => glide(kind, g, dur, res));
   // cancel window: one hour after ordering, shown as a live countdown in the order panel
-  const CANCEL_MS = 36e5, leftMs = o => CANCEL_MS - (Date.now() - o.at), canCancel = o => leftMs(o) > 0 && statusKey(o) === 'new';
+  const CANCEL_MS = 36e5, leftMs = o => CANCEL_MS - (Date.now() - o.at), canCancel = o => !o.cloud && leftMs(o) > 0 && statusKey(o) === 'new';
   const mmss = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   const tick = setInterval(() => { const b = boxes[focus]; if (!b || b.kind !== 'order' || busy) return; const el = panel.querySelector('[data-left]'); if (!el) return;
     const l = leftMs(b.o); if (l <= 0) { drawPanel(); return; } el.textContent = mmss(l); panel.querySelector('.bxp__win i').style.width = (l / CANCEL_MS * 100) + '%'; }, 1000);
@@ -384,7 +401,8 @@ export function mountCart(app) {
         : `<p class="bxp__k disp">กล่องว่าง</p><h2 class="bxp__h">ยังไม่มีอะไรในตะกร้า</h2><p>เลือกสูตรที่น้องชอบ แล้วกด "ใส่ตะกร้า" ของจะมาอยู่ในตะกร้านี้</p><a class="auth__go" href="#shop">ไปร้านค้า →</a>`;
     } else {
       const o = b.o, s = STORES.find(x => x.id === o.store);
-      panel.innerHTML = `<p class="bxp__k disp">ออเดอร์ #${esc(o.no)}</p><h2 class="bxp__h">${statusOf(o)}</h2>${trackHTML(o)}<p class="bxp__meta">สั่งเมื่อ ${thDate(o.at)} · ${o.pay === 'cod' ? (o.how === 'pick' ? 'จ่ายที่ร้าน' : 'เก็บเงินปลายทาง') : 'พร้อมเพย์'}</p>
+      panel.innerHTML = `<p class="bxp__k disp">ออเดอร์ #${esc(o.no)}</p><h2 class="bxp__h">${statusOf(o)}</h2>${trackHTML(o)}<p class="bxp__meta">สั่งเมื่อ ${thDate(o.at)} · ${o.pay === 'cod' ? (o.how === 'pick' ? 'จ่ายที่ร้าน' : 'เก็บเงินปลายทาง') : o.pay === 'line' ? 'ชำระผ่าน LINE' : 'พร้อมเพย์'}</p>
+        ${o.cloud === 'awaiting-payment' ? `<a class="dn__line" href="#order-${esc(o.no)}">ชำระผ่าน LINE ${baht(o.total)} →</a>` : ''}
         <ul class="bxp__ul">${o.items.map((i, k) => line(i, k, true)).join('')}</ul>
         <dl class="bxp__tot">${o.disc ? `<dt>ส่วนลด</dt><dd>−${baht(o.disc)}</dd>` : ''}<dt>ค่าส่ง</dt><dd>${o.ship ? baht(o.ship) : 'ฟรี'}</dd><dt class="big">รวม</dt><dd class="big">${baht(o.total)}</dd></dl>
         <p class="bxp__addr"><b>${o.how === 'pick' ? 'รับที่' : 'ส่งถึง'}</b> ${esc(o.name)} · ${esc(fmtPhone(o.phone))}<br>${esc(o.how === 'pick' ? (s ? s.th + ' · ' + s.addr : '') : o.addr + ' ' + o.zip)}</p>
@@ -425,6 +443,8 @@ export function mountCart(app) {
   const onRs = () => { pose(); kick(); }; addEventListener('resize', onRs);
 
   build(); setQ(qLv); pose(); st.snap(); raf = requestAnimationFrame(loop);
+  // LINE orders: pick up payments made since last time (the open panel redraws with the new status)
+  refreshCloudOrders().then(ch => { if (ch && app.isConnected && focus >= 0 && boxes[focus]?.kind === 'order') { const n = orders().find(x => x.no === boxes[focus].o.no); if (n) { boxes[focus].o = n; drawPanel(); } } });
   return {
     v: 'cart',
     // leaving for anything but checkout: just close the box (no tape)
@@ -440,7 +460,7 @@ export function mountCheckout(app) {
     app.innerHTML = `<section class="co co--empty"><div class="grid-bg" aria-hidden="true"></div><div class="co__card co__emptycard"><p class="co__k disp">CHECKOUT</p><h1 class="co__h">ตะกร้ายังว่าง</h1><p>ใส่สินค้าลงตะกร้าก่อน แล้วค่อยกลับมาชำระเงิน</p><a class="auth__go" href="#shop">ไปร้านค้า →</a><a class="auth__ghost" href="#cart">ดูกล่องของฉัน</a></div></section>`;
     return { v: 'checkout', destroy() {} };
   }
-  const u = me(), book = addrs(), d0 = defAddr(); let how = 'home', pay = 'pp', code = '', store = STORES[0].id, paying = false, lab = d0?.label || LABELS[0];
+  const u = me(), book = addrs(), d0 = defAddr(); let how = 'home', pay = cloud ? 'line' : 'pp', code = '', store = STORES[0].id, paying = false, lab = d0?.label || LABELS[0];
   app.innerHTML = `<section class="co"><div class="grid-bg" aria-hidden="true"></div>
     <div class="co__top"><p class="co__k disp">CHECKOUT</p><h1 class="co__h">ชำระเงิน</h1>
       <ol class="co__steps" aria-label="ขั้นตอน"><li class="done"><a href="#cart">ตะกร้า</a></li><li class="cur" aria-current="step">ที่อยู่และการชำระเงิน</li><li>เสร็จ</li></ol></div>
@@ -463,17 +483,18 @@ export function mountCheckout(app) {
           <div id="coPick" hidden><div class="co__opts co__stores" role="radiogroup" aria-label="เลือกสาขา">${STORES.map((s, i) => `<label class="co__opt"><input type="radio" name="store" value="${s.id}" ${i ? '' : 'checked'}><b>${s.th}</b><span>${s.area} · เปิด ${s.open[0]}:00–${s.open[1]}:00</span></label>`).join('')}</div></div></fieldset>
         <fieldset class="co__card"><legend><i class="disp">3</i>จ่ายด้วย</legend>
           <div class="co__opts" role="radiogroup" aria-label="วิธีชำระเงิน">
-            <label class="co__opt"><input type="radio" name="pay" value="pp" checked><b>พร้อมเพย์</b><span>สแกน QR จากแอปธนาคาร</span></label>
+            ${cloud ? `<label class="co__opt co__opt--line"><input type="radio" name="pay" value="line" checked><b>ชำระผ่าน LINE</b><span>ร้านส่ง QR พร้อมเพย์ในแชท LINE แล้วส่งรูปสลิปกลับ ระบบยืนยันให้อัตโนมัติ</span></label>`
+              : `<label class="co__opt"><input type="radio" name="pay" value="pp" checked><b>พร้อมเพย์</b><span>สแกน QR จากแอปธนาคาร</span></label>`}
             <label class="co__opt"><input type="radio" name="pay" value="cod"><b id="codB">เก็บเงินปลายทาง</b><span id="codS">จ่ายเงินสดตอนรับของ</span></label></div></fieldset>
       </form>
       <aside class="co__sum" aria-label="สรุปคำสั่งซื้อ">
         <div class="co__card"><div class="co__boxv" id="coBoxV" aria-hidden="true"><div class="co__boxw" id="coBoxW"></div></div>
           <h2 class="co__sh">ในตะกร้า <span>${cartCount()} ชิ้น</span> <a href="#cart">แก้ไข</a></h2>
           <ul class="co__lines">${it.map(i => { const p = byId(i.id); return `<li><img src="${thumb(p.id)}" alt=""><span><b>${esc(p.th)}</b>${p.sizes[i.s][0]} × ${i.q}</span><b>${baht(lineP(i))}</b></li>`; }).join('')}</ul>
-          <div class="co__code"><label for="cCode">โค้ดส่วนลด</label><div><input id="cCode" placeholder="เช่น AAP2X15" autocomplete="off"><button type="button" id="cApply">ใช้โค้ด</button></div><p class="co__cmsg" id="cMsg" role="status"></p></div>
+          ${cloud ? '<p class="co__cmsg">โค้ดส่วนลดยังใช้กับการชำระผ่าน LINE ไม่ได้</p>' : ''}<div class="co__code" ${cloud ? 'hidden' : ''}><label for="cCode">โค้ดส่วนลด</label><div><input id="cCode" placeholder="เช่น AAP2X15" autocomplete="off"><button type="button" id="cApply">ใช้โค้ด</button></div><p class="co__cmsg" id="cMsg" role="status"></p></div>
           <dl class="bxp__tot" id="coTot"></dl>
           <button type="submit" form="coForm" class="auth__go co__pay" id="coPay"></button>
-          <p class="bxp__note">ร้านตัวอย่าง: ไม่มีการตัดเงินจริง</p></div>
+          <p class="bxp__note">${cloud ? 'ยอดที่ต้องโอนคิดจากราคาในระบบของร้าน แสดงอีกครั้งในแชท LINE ก่อนโอน' : 'ร้านตัวอย่าง: ไม่มีการตัดเงินจริง'}</p></div>
       </aside>
     </div>
     <div class="co__bar" id="coBar"><span id="coBarT"></span><button type="submit" form="coForm" class="co__barb">ชำระเงิน</button></div>
@@ -489,7 +510,7 @@ export function mountCheckout(app) {
   function draw() {
     const t = totals(it, code, how, curPhone());
     $('#coTot').innerHTML = `<dt>ยอดสินค้า</dt><dd>${baht(t.sub)}</dd>${t.disc ? `<dt>ส่วนลด</dt><dd class="dc">−${baht(t.disc)}</dd>` : ''}<dt>ค่าส่ง</dt><dd>${t.ship ? baht(t.ship) : 'ฟรี'}</dd><dt class="big">รวม</dt><dd class="big">${baht(t.total)}</dd>`;
-    $('#coPay').textContent = (pay === 'cod' ? 'ยืนยันสั่งซื้อ ' : 'ชำระเงิน ') + baht(t.total);
+    $('#coPay').textContent = (pay === 'cod' ? 'ยืนยันสั่งซื้อ ' : pay === 'line' ? 'สั่งซื้อและชำระผ่าน LINE ' : 'ชำระเงิน ') + baht(t.total);
     $('#coBarT').innerHTML = `รวม <b>${baht(t.total)}</b>`; $('#coBar .co__barb').textContent = pay === 'cod' ? 'ยืนยันสั่งซื้อ' : 'ชำระเงิน';
     $('#codB').textContent = how === 'pick' ? 'จ่ายที่ร้าน' : 'เก็บเงินปลายทาง'; $('#codS').textContent = how === 'pick' ? 'จ่ายตอนมารับของ' : 'จ่ายเงินสดตอนรับของ';
     return t;
@@ -526,6 +547,7 @@ export function mountCheckout(app) {
       sum.querySelectorAll('a').forEach(a => a.onclick = ev => { ev.preventDefault(); F[a.dataset.k].focus(); }); sum.focus(); sum.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); return; }
     if (code) { const c = applyCode(code, it, curPhone()); if (c.err) { codeMsg(c); code = ''; draw(); sum.hidden = false; sum.innerHTML = `<b>โค้ดส่วนลดใช้ไม่ได้</b><ul><li><a href="#" id="sumCode">${esc(c.err)}</a></li></ul>`; $('#sumCode').onclick = ev => { ev.preventDefault(); $('#cCode').focus(); }; sum.focus(); return; } }
     sum.hidden = true; paying = true;
+    if (cloud) return placeCloud(sum);
     const t = draw(), o = { no: 'AAP-' + String(Date.now()).slice(-6), at: Date.now(), items: it.map(i => ({ ...i })), sub: t.sub, disc: t.disc, ship: t.ship, total: t.total, code, how, store, pay,
       name: F.name.value.trim().replace(/\s+/g, ' '), phone: normPhone(F.phone.value), addr: how === 'home' ? F.addr.value.trim().replace(/\s+/g, ' ') : '', zip: how === 'home' ? F.zip.value.trim() : '' };
     if (how === 'home' && $('#cKeep').checked) saveAddr({ label: lab, name: o.name, phone: o.phone, addr: o.addr, zip: o.zip });
@@ -534,6 +556,21 @@ export function mountCheckout(app) {
     location.hash = 'order-' + o.no;
     setTimeout(() => { ov.classList.add('off'); setTimeout(() => ov.remove(), 450); }, RM ? 0 : 160);
   };
+  /* real order: the server prices it from shop_prices, then the order page sends the customer to the LINE chat */
+  async function placeCloud(sum) {
+    const btns = app.querySelectorAll('[type=submit]'); btns.forEach(b => b.disabled = true); const label = $('#coPay').textContent; $('#coPay').textContent = 'กำลังสร้างออเดอร์…';
+    const c = { how, pay, store, name: F.name.value.trim().replace(/\s+/g, ' '), phone: normPhone(F.phone.value), addr: how === 'home' ? F.addr.value.trim().replace(/\s+/g, ' ') : '', zip: how === 'home' ? F.zip.value.trim() : '', member: me()?.id || '' };
+    try {
+      const r = await rpc('shop_order_create', { p_items: it.map(i => ({ id: i.id, s: i.s, q: i.q })), p_contact: c });
+      if (how === 'home' && $('#cKeep').checked) saveAddr({ label: lab, name: c.name, phone: c.phone, addr: c.addr, zip: c.zip });
+      const o = { ...c, no: r.no, key: r.key, cloud: r.status, st: CLOUD_ST[r.status], at: Date.now(), items: it.map(i => ({ ...i })), sub: r.sub, disc: 0, ship: r.ship, total: r.total, code: '' };
+      saveOrders([o, ...orders()]); clearCart(); noWipe = true; sfx('register');
+      location.hash = 'order-' + o.no;
+    } catch (er) {
+      paying = false; btns.forEach(b => b.disabled = false); $('#coPay').textContent = label; sfx('error');
+      sum.hidden = false; sum.innerHTML = `<b>สั่งซื้อไม่สำเร็จ</b><ul><li>${esc(er.message)}</li></ul>`; sum.focus();
+    }
+  }
   // phone: sticky bar until the real pay button is on screen
   const io = new IntersectionObserver(es => $('#coBar').classList.toggle('hide', es[0].isIntersecting), { threshold: .3 }); io.observe($('#coPay'));
   let noWipe = false;
@@ -577,6 +614,7 @@ function pack(o, btn) {
 export function mountDone(app, no) {
   const o = orders().find(x => x.no === no);
   if (!o) { app.innerHTML = `<section class="co co--empty"><div class="grid-bg" aria-hidden="true"></div><div class="co__card co__emptycard"><h1 class="co__h">ไม่พบออเดอร์นี้</h1><p>ออเดอร์ถูกเก็บไว้ในเบราว์เซอร์ที่ใช้สั่งเท่านั้น</p><a class="auth__go" href="#cart">ดูกล่องของฉัน</a></div></section>`; return { v: 'done', destroy() {} }; }
+  if (o.cloud) return mountCloudDone(app, o);
   const s = STORES.find(x => x.id === o.store), eta = new Date(o.at + 2 * 864e5).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'short' });
   app.innerHTML = `<section class="dn"><div class="grid-bg" aria-hidden="true"></div>
     <div class="dn__txt"><p class="co__k disp">ORDER #${esc(o.no)}</p><h1 class="dn__h disp">THANK YOU!</h1><p class="dn__s">สั่งซื้อเรียบร้อย ${o.pay === 'pp' ? 'ชำระเงินแล้ว' : o.how === 'pick' ? `จ่าย ${baht(o.total)} ตอนมารับ` : `เตรียมเงิน ${baht(o.total)} ตอนรับของ`}</p>
@@ -591,4 +629,36 @@ export function mountDone(app, no) {
   const fit = () => { const k = Math.min(v.clientWidth / (g.w * 1.5), v.clientHeight / (g.d * 2.6), 1.6); w.style.transform = `translate(${v.clientWidth / 2}px,${v.clientHeight * .55}px) scale(${k}) rotateX(52deg) rotateZ(-14deg) translate3d(0,0,${-g.h / 2}px)`; };
   fit(); addEventListener('resize', fit);
   return { v: 'done', destroy() { removeEventListener('resize', fit); } };
+}
+
+/* ---------- order page for a LINE order: pay button, then the status follows the chat (polls every 5 s) ---------- */
+function mountCloudDone(app, o) {
+  const s = STORES.find(x => x.id === o.store);
+  const STEP = { 'awaiting-payment': 1, 'slip-check': 2, cod: 2, paid: 3, shipped: 4, done: 5, cancelled: 0 };
+  const draw = () => {
+    const st = o.cloud, n = STEP[st] ?? 1, wait = st === 'awaiting-payment';
+    app.innerHTML = `<section class="dn dn--line"><div class="grid-bg" aria-hidden="true"></div>
+      <div class="dn__txt"><p class="co__k disp">ORDER #${esc(o.no)}</p>
+        <h1 class="dn__h disp">${st === 'cancelled' ? 'CANCELLED' : wait || st === 'slip-check' ? 'ALMOST!' : 'THANK YOU!'}</h1>
+        <p class="dn__s" role="status">${{ 'awaiting-payment': `ออเดอร์ถูกสร้างแล้ว เหลือขั้นตอนเดียว: ชำระ <b>${baht(o.total)}</b> ผ่าน LINE`, 'slip-check': 'ได้รับสลิปแล้ว ร้านกำลังตรวจสอบยอดให้', cod: o.how === 'pick' ? `จ่าย ${baht(o.total)} ตอนมารับ` : `เตรียมเงิน ${baht(o.total)} ตอนรับของ`, paid: `ชำระ ${baht(o.total)} เรียบร้อย ร้านกำลังเตรียมของ`, shipped: o.how === 'pick' ? 'ของพร้อมให้มารับที่ร้านแล้ว' : 'ร้านส่งของออกไปแล้ว', done: 'ออเดอร์นี้เสร็จสมบูรณ์', cancelled: 'ออเดอร์นี้ถูกยกเลิก' }[st] || ''}</p>
+        ${wait ? `<a class="dn__line" href="${payLink(o)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9c1.4-1.6 2.1-3.2 2.1-4.9C22 6.6 17.5 3 12 3z" fill="currentColor"/></svg>ชำระผ่าน LINE ${baht(o.total)}</a>
+          <ol class="dn__how"><li>กดปุ่มด้านบน แชท LINE ของร้าน (${esc(LINE_OA.id)}) จะเปิดพร้อมข้อความ "ชำระออเดอร์ ${esc(o.no)}" แล้วกด<b>ส่ง</b></li><li>ร้านส่ง QR พร้อมเพย์ยอด ${baht(o.total)} กลับมาในแชท</li><li>สแกนจ่ายด้วยแอปธนาคาร แล้ว<b>ส่งรูปสลิป</b>ในแชทเดียวกัน หน้านี้จะเปลี่ยนเป็น "ชำระแล้ว" เอง</li></ol>` : ''}
+        ${st !== 'cancelled' ? `<ol class="dn__tl"><li class="on">สั่งซื้อแล้ว</li><li class="${n >= 3 || st === 'cod' ? 'on' : ''}">${st === 'cod' ? 'ยืนยันออเดอร์' : 'ชำระเงิน'}</li><li class="${n >= 4 ? 'on' : ''}">${o.how === 'pick' ? 'พร้อมรับที่ร้าน' : 'ส่งของแล้ว'}</li><li class="${n >= 5 ? 'on' : ''}">${o.how === 'pick' ? 'รับของแล้ว' : 'ถึงบ้าน'}</li></ol>` : ''}
+        <div class="co__card dn__card"><p><b>${o.how === 'pick' ? 'รับที่' : 'ส่งถึง'}</b> ${esc(o.name)} · ${esc(fmtPhone(o.phone))}</p><p>${esc(o.how === 'pick' ? (s?.th || '') + ' · ร้านแจ้งเมื่อของพร้อม' : o.addr + ' ' + o.zip)}</p>
+          <p><b>${units(o.items)} ชิ้น</b> · สินค้า ${baht(o.sub)} · ค่าส่ง ${o.ship ? baht(o.ship) : 'ฟรี'} · <b>รวม ${baht(o.total)}</b></p></div>
+        <div class="dn__cta"><a class="auth__go" href="#cart">ดูกล่องของฉัน</a><a class="auth__ghost" href="#shop">ช้อปต่อ</a></div></div>
+      <div class="dn__box" id="dnBox" aria-hidden="true"><div class="dn__w" id="dnW"></div></div></section>`;
+    const g = makeBox({ items: o.items, state: n >= 3 ? 'closed' : 'open', taped: n >= 3, tag: '#' + o.no, label: n >= 3 ? { to: o.name, addr: o.how === 'pick' ? 'รับที่' + (s?.th || '') : `${o.addr} ${o.zip}`, no: o.no } : undefined }),
+      v = app.querySelector('#dnBox'), w = app.querySelector('#dnW');
+    w.appendChild(g.el);
+    fit = () => { const k = Math.min(v.clientWidth / (g.w * 1.5), v.clientHeight / (g.d * 2.6), 1.6); w.style.transform = `translate(${v.clientWidth / 2}px,${v.clientHeight * .55}px) scale(${k}) rotateX(52deg) rotateZ(-14deg) translate3d(0,0,${-g.h / 2}px)`; };
+    fit();
+  };
+  let fit = () => {}; const onR = () => fit();
+  draw(); addEventListener('resize', onR);
+  const poll = setInterval(async () => {
+    if (document.hidden || ['done', 'cancelled'].includes(o.cloud)) return;
+    if (await refreshCloudOrders(o.no)) { const n = orders().find(x => x.no === o.no); if (n) { const was = o.cloud; Object.assign(o, n); if (was === 'awaiting-payment' || was === 'slip-check') { if (o.cloud === 'paid') { sfx('paid'); toast('ชำระเงินเรียบร้อย ขอบคุณค่ะ'); } } draw(); } }
+  }, 5000);
+  return { v: 'done', destroy() { clearInterval(poll); removeEventListener('resize', onR); } };
 }
