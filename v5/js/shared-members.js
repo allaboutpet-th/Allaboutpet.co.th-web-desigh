@@ -57,7 +57,73 @@ export async function loginHere(login,password) {
   expiry = data.expires;
 }
 
+/* ---------- Google / LINE straight from this site ----------
+   The button goes to Google or LINE directly and comes back to this site (redirect URI = this site's root).
+   The main site never shows up: it only swaps the code for the member (it holds the secrets) and returns a ticket. */
+const socialKey = 'shop-social';
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rand = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
+async function api(body, ms = 20000) {
+  const response = await fetch(origin + '/api/shop-link/', {
+    method:'POST', credentials:'omit', cache:'no-store', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(body), signal:AbortSignal.timeout(ms)
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  if (!response?.ok) throw Error(data.error || 'ติดต่อระบบสมาชิกไม่ได้ กรุณาลองอีกครั้ง');
+  return data;
+}
+async function useTicket(ticket, verifier) {
+  const access = {ticket, verifier};
+  const data = await read(access);
+  if (!data.member) throw Error('ตรวจสอบบัญชีไม่สำเร็จ');
+  sessionStorage.setItem(storeKey, JSON.stringify(access));
+  localStorage.removeItem('aap-me');
+  member = data.member;
+  expiry = data.expires;
+}
+export async function socialStart(provider) {
+  const ids = await api({action:'social-ids'}, 12000);
+  const id = ids[provider];
+  if (!id) throw Error(provider === 'line' ? 'ยังเปิดเข้าสู่ระบบด้วย LINE ไม่ได้' : 'ยังเปิดเข้าสู่ระบบด้วย Google ไม่ได้');
+  const state = rand(), nonce = rand(), verifier = rand();
+  const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  sessionStorage.setItem(socialKey, JSON.stringify({provider, state, nonce, verifier, until:Date.now() + 600000}));
+  const url = new URL(provider === 'google' ? 'https://accounts.google.com/o/oauth2/v2/auth' : 'https://access.line.me/oauth2/v2.1/authorize');
+  url.search = new URLSearchParams({client_id:id, redirect_uri:location.origin + '/', response_type:'code',
+    scope:provider === 'google' ? 'openid email profile' : 'openid profile', state, nonce,
+    code_challenge_method:'S256', code_challenge:challenge}).toString();
+  if (provider === 'google') url.searchParams.set('prompt', 'select_account');
+  location.assign(url.href);
+}
+/* no account yet → the login page asks first (pendingSignup), then signupAccept() makes it */
+export const pendingSignup = () => { try { const p = JSON.parse(sessionStorage.getItem('shop-social-signup') || 'null'); return p && p.until > Date.now() ? p : null; } catch { return null; } };
+export function signupCancel() { sessionStorage.removeItem('shop-social-signup'); }
+export async function signupAccept() {
+  const p = pendingSignup(); if (!p) throw Error('หมดเวลา กรุณากดปุ่มอีกครั้ง');
+  const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const {ticket} = await api({action:'social-register', provider:p.provider, token:p.token, challenge:hex(new Uint8Array(digest))});
+  sessionStorage.removeItem('shop-social-signup');
+  await useTicket(ticket, verifier);
+}
+async function socialBack() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('state') || !(q.has('code') || q.has('error'))) return;
+  history.replaceState(null, '', location.pathname + '#login');
+  const f = JSON.parse(sessionStorage.getItem(socialKey) || 'null');
+  sessionStorage.removeItem(socialKey);
+  if (!f || f.until <= Date.now() || f.state !== q.get('state')) throw Error('หมดเวลา กรุณากดปุ่มอีกครั้ง');
+  if (q.has('error')) { sessionStorage.setItem('shop-error-msg', 'ยกเลิกการเข้าสู่ระบบแล้ว'); return; }
+  const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const r = await api({action:'social', provider:f.provider, code:q.get('code'), verifier:f.verifier, nonce:f.nonce, challenge:hex(new Uint8Array(digest))});
+  if (r.register) { sessionStorage.setItem('shop-social-signup', JSON.stringify({provider:f.provider, token:r.register, name:r.name || '', until:Date.now() + 540000})); return; }
+  await useTicket(r.ticket, verifier);
+  history.replaceState(null, '', location.pathname + '#profile');
+}
+
 async function resume() {
+  try { await socialBack(); } catch (e) { sessionStorage.setItem('shop-error-msg', e.message); }
   const ticket = new URLSearchParams(location.hash.slice(1)).get('shop-ticket');
   if (ticket) {
     const pending = JSON.parse(sessionStorage.getItem('shop-pending') || 'null');

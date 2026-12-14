@@ -1,4 +1,4 @@
-import { currentMember, leaveShop, connect, loginHere } from './shared-members.js';
+import { currentMember, leaveShop, connect, loginHere, socialStart, pendingSignup, signupAccept, signupCancel } from './shared-members.js';
 /* Existing device accounts remain available separately from store accounts. */
 import { PRODUCTS, bitURL } from './data.js';
 import { RM, esc, toast } from './main.js';
@@ -95,6 +95,10 @@ export function mountAuth(app, mode0) {
         <a href="#signup" data-m="signup" ${mode === 'signup' ? 'aria-current="page"' : ''}>สมัครสมาชิก</a><a href="#login" data-m="login" ${mode === 'login' ? 'aria-current="page"' : ''}>เข้าสู่ระบบ</a></div>
       <h1 class="auth__h" id="aH">${c.h}</h1><p class="auth__sub" id="aSub">${c.sub}</p>
       <section style="display:grid;gap:10px;margin:18px 0">
+        ${(() => { const p = pendingSignup(); return p ? `<div id="socialSignup" role="alert" style="display:grid;gap:10px;padding:14px;border:2px solid #111;background:#FFF6D6">
+          <b>ยังไม่มีบัญชีที่ผูกกับ ${p.provider === 'line' ? 'LINE' : 'Google'} นี้${p.name ? ` (${esc(p.name)})` : ''}</b>
+          <span style="font-size:14px">สมัครสมาชิกด้วยบัญชีนี้เลยไหม ร้านจะใช้ชื่อ${p.provider === 'google' ? 'และอีเมล' : ''}จากบัญชีนี้</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn--ink" id="ssYes">สมัครสมาชิก</button><button type="button" class="btn" id="ssNo">ไม่ใช่ตอนนี้</button></div></div>` : ''; })()}
         <button type="button" class="btn" data-provider="google">ดำเนินการด้วย Google</button>
         <button type="button" class="btn" style="background:#06c755;color:#101010" data-provider="line">ดำเนินการด้วย LINE</button>
         <button type="button" class="btn btn--ink" id="shopLogin"></button>
@@ -122,9 +126,21 @@ export function mountAuth(app, mode0) {
         <button class="auth__go" type="submit" id="aGo"><span class="rl" data-t="${c.btn}">${c.btn}</span> <span aria-hidden="true">→</span></button>
       </form></details>
       <p class="auth__alt">${c.alt} <a href="${c.altH}" data-m="${c.altH.slice(1)}">${c.altA}</a></p>`;
+    // Google / LINE go straight to Google or LINE and come back here (never through the main site)
     card.querySelectorAll('[data-provider]').forEach(btn => {
-      btn.onclick = () => connect(btn.dataset.provider);
+      btn.onclick = async () => {
+        if (btn.disabled) return; btn.disabled = true; $('#shopMessage').textContent = '';
+        try { await socialStart(btn.dataset.provider); } catch (error) { $('#shopMessage').textContent = error.message; btn.disabled = false; }
+      };
     });
+    if ($('#ssYes')) {
+      $('#ssYes').onclick = async () => {
+        $('#ssYes').disabled = true;
+        try { await signupAccept(); tell(); toast('สมัครสมาชิกเรียบร้อย'); location.hash = 'profile'; }
+        catch (error) { $('#shopMessage').textContent = error.message; signupCancel(); drawForm(); }
+      };
+      $('#ssNo').onclick = () => { signupCancel(); drawForm(); };
+    }
     $('#shopLogin').onclick = () => connect('register');
     $('#shopCredentials').onsubmit = async event => {
       event.preventDefault();
@@ -146,6 +162,7 @@ export function mountAuth(app, mode0) {
       }
     };
     updateShopMode();
+    { const m = sessionStorage.getItem('shop-error-msg'); if (m) { sessionStorage.removeItem('shop-error-msg'); $('#shopMessage').textContent = m; } }
     if (sessionStorage.getItem('shop-error')) {
       sessionStorage.removeItem('shop-error');
       toast('เชื่อมบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง');
