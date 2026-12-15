@@ -5,7 +5,265 @@
   "buildCommand": "rm -rf dist && mkdir dist && cp -r v5/index.html v5/guide.html v5/restock.html v5/restock-guide.pdf v5/pack-lab.html v5/app.css v5/js v5/img v5/wheel dist/",
   "outputDirectory": "dist",
   "headers": [
-    { "source": "/img/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] },
-    { "source": "/(.*)\\.(js|css)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] }
+    {
+      "source": "/img/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(js|css)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/admin/:path*",
+      "destination": "https://member.allaboutpet.co.th/admin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/shop-link/:path*",
+      "destination": "https://member.allaboutpet.co.th/shop-link/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/booth/:path*",
+      "destination": "https://member.allaboutpet.co.th/booth/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/auth/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/auth/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/customer-auth/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/customer-auth/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/customer-social/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/customer-social/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/shop-link/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/shop-link/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/members/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/members/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/line/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/line/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/cron/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/cron/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/oa-payment/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/oa-payment/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/password-reset/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/password-reset/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/profile/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/profile/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/reminders/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/reminders/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/track/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/track/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/support/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/support/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/consent/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/consent/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/coupons/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/coupons/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/orders/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/orders/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/checkout/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/checkout/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/storefront/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/storefront/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/media/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/media/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/popups/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/popups/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/reviews/:path*",
+      "destination": "https://member.allaboutpet.co.th/api/reviews/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/account",
+      "destination": "/#profile",
+      "permanent": false
+    },
+    {
+      "source": "/account/:path*",
+      "destination": "/#profile",
+      "permanent": false
+    },
+    {
+      "source": "/login",
+      "destination": "/#login",
+      "permanent": false
+    },
+    {
+      "source": "/login/:path*",
+      "destination": "/#login",
+      "permanent": false
+    },
+    {
+      "source": "/signup",
+      "destination": "/#signup",
+      "permanent": false
+    },
+    {
+      "source": "/signup/:path*",
+      "destination": "/#signup",
+      "permanent": false
+    },
+    {
+      "source": "/shop",
+      "destination": "/#shop",
+      "permanent": false
+    },
+    {
+      "source": "/shop/:path*",
+      "destination": "/#shop",
+      "permanent": false
+    },
+    {
+      "source": "/product",
+      "destination": "/#shop",
+      "permanent": false
+    },
+    {
+      "source": "/product/:path*",
+      "destination": "/#shop",
+      "permanent": false
+    },
+    {
+      "source": "/products",
+      "destination": "/#shop",
+      "permanent": false
+    },
+    {
+      "source": "/products/:path*",
+      "destination": "/#shop",
+      "permanent": false
+    },
+    {
+      "source": "/promotions",
+      "destination": "/#promos",
+      "permanent": false
+    },
+    {
+      "source": "/promotions/:path*",
+      "destination": "/#promos",
+      "permanent": false
+    },
+    {
+      "source": "/checkout",
+      "destination": "/#cart",
+      "permanent": false
+    },
+    {
+      "source": "/checkout/:path*",
+      "destination": "/#cart",
+      "permanent": false
+    },
+    {
+      "source": "/cart",
+      "destination": "/#cart",
+      "permanent": false
+    },
+    {
+      "source": "/cart/:path*",
+      "destination": "/#cart",
+      "permanent": false
+    },
+    {
+      "source": "/branches",
+      "destination": "/#stores",
+      "permanent": false
+    },
+    {
+      "source": "/branches/:path*",
+      "destination": "/#stores",
+      "permanent": false
+    },
+    {
+      "source": "/stores",
+      "destination": "/#stores",
+      "permanent": false
+    },
+    {
+      "source": "/stores/:path*",
+      "destination": "/#stores",
+      "permanent": false
+    },
+    {
+      "source": "/v2",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/v2/:path*",
+      "destination": "/",
+      "permanent": false
+    }
   ]
 }
