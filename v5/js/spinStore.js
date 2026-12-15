@@ -116,11 +116,21 @@ export const store = {
     if (r.st === 'done') Object.assign(r, { givenAt: Date.now(), givenBy: by }); persist(d); return r;
   },
   /* → { url, pts, views, record } */
-  async pointsQr(id) {
-    if (cloud) return rpc('spin_points_qr', { p_token: tk(), p_id: id });
+  /* card: undefined = the branch's own card if it has one, else the main OA's; 'main' / 'branch' = the customer's choice */
+  async pointsQr(id, card) {
+    if (cloud) {
+      if (!card) return rpc('spin_points_qr', { p_token: tk(), p_id: id });
+      return rpc('spin_points_qr_for', { p_token: tk(), p_id: id, p_card: card }).catch(e => {
+        if (!/spin_points_qr_for/.test(e.message)) throw e;
+        if (card === 'branch') return rpc('spin_points_qr', { p_token: tk(), p_id: id });
+        throw new Error('ยังเลือก LINE หลักไม่ได้ ให้ผู้ดูแลรัน SQL 20261220000000_points_card_choice.sql ใน Supabase ก่อน');
+      });
+    }
     const d = load(), r = findRec(d, id);
     if (r.st !== 'pts' || !r.pts) throw new Error('รายการนี้ให้แต้มไปแล้ว หรือไม่ใช่รางวัลแต้ม');
-    const own = d.line?.[r.b]?.q?.[r.pts - 1], url = own || LOCAL_QR[r.pts]; if (!url) throw new Error(`ยังไม่ได้ตั้งค่า QR สำหรับ ${r.pts} แต้ม`);
+    const mine = d.line?.[r.b]?.q?.[r.pts - 1];
+    if (card === 'branch' && !mine) throw new Error(`สาขานี้ยังไม่ได้ตั้ง QR ${r.pts} แต้มของ LINE สาขา ใช้ LINE หลักแทน`);
+    const own = card === 'main' ? null : mine, url = own || LOCAL_QR[r.pts]; if (!url) throw new Error(`ยังไม่ได้ตั้งค่า QR สำหรับ ${r.pts} แต้ม`);
     r.qrViews = (r.qrViews || 0) + 1; r.qrAt = Date.now(); persist(d);
     return { url, oa: own ? d.line[r.b].oa : null, pts: r.pts, views: r.qrViews, record: r };
   },
