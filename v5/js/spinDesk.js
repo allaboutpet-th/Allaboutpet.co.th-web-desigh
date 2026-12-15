@@ -4,7 +4,7 @@
    counted, and once ticked it can't be opened again, so one spin can't be scanned over and over.
    Tabs: points + QR, online pickups, customers, history, stock (with each gift's tier), odds per branch, settings. Data: spinStore (Supabase or this browser).
    "จอลูกค้า" blows the wheel up to the whole screen so the customer can watch it turn. ---------- */
-import { TIERS, GIFT_TIERS, ids, items, live, inStock, giftsLeft, slots, draw, layout, oddsKeys, oddsOf, equalW, chances, r1, dayKey, wheelSVG, turn, picHTML, winPop, qrPop, slipPop, tint, canStore, fromFile, save } from './spin.js';
+import { TIERS, GIFT_TIERS, ids, items, live, inStock, giftsLeft, slots, draw, layout, oddsKeys, oddsOf, equalW, chances, r1, dayKey, wheelSVG, turn, picHTML, winPop, qrPop, slipPop, isJoinLink, tint, canStore, fromFile, save } from './spin.js';
 import { store } from './spinStore.js';
 import { RM, esc, toast } from './main.js';
 import { sfx } from './sfx.js';
@@ -206,9 +206,10 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     return l.length ? `<div class="spd__tbl"><table><thead><tr><th>เวลา</th><th>สาขา</th><th>รายการ / โค้ด</th><th>ยอด</th><th>ลูกค้า</th><th>ผล</th><th>สถานะ</th><th>พนักงาน</th></tr></thead><tbody>${l.slice(0, 300).map(r => `<tr><td>${tm(r.at)}</td><td>${esc(db.branches[r.b]?.name || r.b)}</td><td>${esc(r.bill)}</td><td>${r.amount == null ? 'ออนไลน์' : '฿' + fmt(r.amount)}</td><td>${esc(r.name || '')} ${esc(r.acct || '')}</td><td>${esc(resultOf(r))}</td><td><i class="spd__tag${['pts-ok', 'done'].includes(r.st) ? ' ok' : ''}">${ST[r.st] || r.st}</i>${r.qrViews ? ` <small>QR ${r.qrViews}×</small>` : ''}</td><td>${esc(r.okBy || r.givenBy || r.staff || '')}</td></tr>`).join('')}</tbody></table></div>${l.length > 300 ? `<p class="spd__hint">แสดง 300 จาก ${fmt(l.length)} รายการ ดาวน์โหลด Excel เพื่อดูทั้งหมด</p>` : ''}` : `<p class="empty">${q || lf !== 'all' ? 'ไม่พบรายการ' : 'ยังไม่มีการใช้สิทธิ์จริง'}</p>`; };
   const lineBox = () => { const L = line[br] || {}, q = L.q || [null, null, null, null];
     return `<section class="spd__line" aria-labelledby="spdLnH"><h3 id="spdLnH">LINE OA ของสาขา${esc(B().name)}</h3>
-      <p class="spd__hint">เว้นว่าง = ใช้ OA หลัก @514zlsyy · ลิงก์ QR รับแต้มเอามาจาก LINE OA Manager ของ OA สาขา → บัตรสะสมแต้ม → QR โค้ดมอบแต้ม → เลือกจำนวนแต้ม → คัดลอก URL</p>
+      <p class="spd__hint">เว้นว่าง = ใช้ OA หลัก @514zlsyy · ลิงก์ QR รับแต้มเอามาจาก LINE OA Manager ของ OA สาขา → บัตรสะสมแต้ม → QR โค้ดมอบแต้ม · ถ้ายังไม่แจกแต้ม ใส่ลิงก์แอดไลน์ (https://line.me/R/ti/p/@…) แทน ลูกค้าจะได้ QR เข้า OA สาขาแทนแต้ม</p>
       <label class="spd__f"><span>LINE ID ของ OA</span><input id="spdOa" autocomplete="off" spellcheck="false" placeholder="@514zlsyy (OA หลัก)" value="${esc(L.oa || '')}"></label>
-      ${[1, 2, 3, 4].map(n => `<label class="spd__f"><span>ลิงก์ QR รับ ${n} แต้ม</span><input id="spdQ${n}" type="url" autocomplete="off" spellcheck="false" placeholder="https://liff.line.me/…" value="${esc(q[n - 1] || '')}"></label>`).join('')}
+      ${[1, 2, 3, 4].map(n => `<label class="spd__f"><span>ลิงก์ QR รับ ${n} แต้ม</span><input id="spdQ${n}" type="url" autocomplete="off" spellcheck="false" placeholder="https://liff.line.me/… หรือ https://line.me/R/ti/p/@…" value="${esc(q[n - 1] || '')}"></label>`).join('')}
+      <button type="button" class="abtn" data-act="lineJoin">ใช้ QR แอดไลน์ OA นี้แทนแต้มทั้ง 4 ช่อง</button>
       <button type="button" class="abtn y" data-act="saveLine">บันทึก LINE OA สาขา${esc(B().name)}</button></section>`; };
   const paneSet = () => mgr() ? `<div class="spd__addg"><label class="spd__f"><span>ยอดซื้อขั้นต่ำ (บาท)</span><input id="spdTh" type="number" min="0" step="1" value="${db.threshold}"></label><label class="spd__f"><span>วันที่กิจกรรม</span><input id="spdDate" type="date" value="${esc(db.date)}"></label>
       <label class="spd__f"><span>หมุนออนไลน์</span><select id="spdWeb"><option value="1"${db.webOpen !== false ? ' selected' : ''}>เปิด</option><option value="0"${db.webOpen === false ? ' selected' : ''}>ปิด</option></select></label></div><button type="button" class="abtn y" data-act="saveSet">บันทึกการตั้งค่า</button>` + lineBox() : `<p class="spd__hint">${store.cloud ? 'แก้การตั้งค่าได้ด้วย PIN ผู้จัดการ' : 'บัญชีของคุณดูได้อย่างเดียว'}</p>`;
@@ -260,6 +261,8 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
           o.bands.sort((p, c) => p.min - c.min); o.bands[0].min = 0; }
         const out = o.mode === 'tier' ? { mode: 'tier', bands: o.bands.map(x => ({ min: x.min, w: Object.fromEntries(oddsKeys(br).map(k => [k, r1(+x.w[k] || 0)])) })) } : { mode: 'equal' };
         await store.setOdds(br, out, who); log('spin', `ตั้งโอกาส ${o.mode === 'tier' ? `ตามระดับ ${out.bands.length} ขั้น` : 'เท่ากันทุกช่อง'} (${B().name})`); sfx('bell'); toast('บันทึกโอกาสแล้ว'); od = null; return refresh(); }
+      if (a === 'lineJoin') { let oa = $('#spdOa').value.trim().toLowerCase(); if (!oa) return toast('ใส่ LINE ID ของ OA ก่อน'); if (oa[0] !== '@') oa = '@' + oa;
+        [1, 2, 3, 4].forEach(n => { $('#spdQ' + n).value = 'https://line.me/R/ti/p/' + oa; }); return toast('ใส่ลิงก์แอดไลน์แล้ว กดบันทึกเพื่อใช้งาน'); }
       if (a === 'saveLine') { const oa = $('#spdOa').value, qs = [1, 2, 3, 4].map(n => $('#spdQ' + n).value);
         line = await store.lineSave(br, oa, qs); const L = line[br]; log('spin', `ตั้ง LINE OA สาขา${B().name}: ${L?.oa || 'OA หลัก'} · QR แต้ม ${L?.cards || 0}/4`); sfx('bell'); toast('บันทึก LINE OA ของสาขาแล้ว'); return paint(); }
       if (a === 'saveSet') { const th = Math.round(+$('#spdTh').value), d = $('#spdDate').value, webOpen = $('#spdWeb').value === '1';
@@ -274,13 +277,16 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     let r; try { r = await store.pointsQr(id); } catch (e) { fail(e); return refresh(); }
     log('spin', `เปิด QR LINE +${r.pts} แต้ม ${r.record.bill} (ครั้งที่ ${r.views})`, r.record.bill); sfx('pop');
     qrPop({ pts: r.pts, url: r.url, oa: r.oa, views: r.views, bill: r.record.bill,
-      onDone: () => ptsDone(id, true),
+      onDone: () => ptsDone(id, true, isJoinLink(r.url)),
       onAgain: async () => { const n = await store.pointsQr(id); log('spin', `เปิด QR LINE อีกครั้ง ${n.record.bill} (ครั้งที่ ${n.views})`, n.record.bill); return { url: n.url, oa: n.oa, views: n.views }; },
       onError: fail, onClose: () => refresh() });
   }
-  async function ptsDone(id, fromPop) {
-    try { const r = await store.pointsDone(id, who); log('spin', `ลูกค้าสแกนรับ +${r.pts} แต้ม ${r.bill}`, r.bill); sfx('bell'); toast(`ให้ +${r.pts} แต้ม แล้ว (${r.bill})`);
-      slipPop({ mode: 'slip', pts: r.pts, bill: r.bill, oa: oaOf(r.b || br) }); }
+  async function ptsDone(id, fromPop, joined) {
+    try { const r = await store.pointsDone(id, who);
+      // an add-friend QR instead of points: the customer is already in the OA's chat, so there is no step 2
+      if (joined) { log('spin', `ลูกค้าแอดไลน์ ${oaOf(r.b || br) || ''} แทนรับแต้ม ${r.bill}`, r.bill); sfx('bell'); toast(`ลูกค้าแอดไลน์แล้ว (${r.bill})`); }
+      else { log('spin', `ลูกค้าสแกนรับ +${r.pts} แต้ม ${r.bill}`, r.bill); sfx('bell'); toast(`ให้ +${r.pts} แต้ม แล้ว (${r.bill})`);
+        slipPop({ mode: 'slip', pts: r.pts, bill: r.bill, oa: oaOf(r.b || br) }); } }
     catch (e) { if (fromPop) throw e; fail(e); }
     if (!fromPop) refresh();
   }
