@@ -6,6 +6,7 @@
    "จอลูกค้า" blows the wheel up to the whole screen so the customer can watch it turn. ---------- */
 import { TIERS, GIFT_TIERS, ids, items, live, inStock, giftsLeft, slots, draw, layout, oddsKeys, oddsOf, equalW, chances, r1, dayKey, wheelSVG, turn, picHTML, winPop, qrPop, slipPop, isJoinLink, tint, canStore, fromFile, save } from './spin.js';
 import { store } from './spinStore.js';
+import { LINE_OA } from './spinConfig.js';
 import { RM, esc, toast } from './main.js';
 import { sfx } from './sfx.js';
 import { xlsx, download } from './xlsx.js';
@@ -39,6 +40,13 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   const mgr = () => canEdit && (!store.cloud || S()?.role === 'manager');
   const B = () => db.branches[br];
   const oaOf = b => line[b]?.oa || null;
+  /* a branch with its own OA and point cards (จุฬา): the customer picks the main OA's card or the branch's */
+  const two = b => !!(line[b]?.oa && line[b]?.cards > 0);
+  const lastCard = {}; /* record id → the card whose QR was shown, so step 2 opens the same OA */
+  const qrActs = rec => two(rec.b)
+    ? [{ label: `สะสม +${rec.pts} แต้ม · LINE หลัก ${LINE_OA.id}`, primary: true, cls: 'line', onClick: () => setTimeout(() => openQr(rec.id, 'main')) },
+       { label: `สะสม +${rec.pts} แต้ม · LINE สาขา${db.branches[rec.b]?.name || ''} ${line[rec.b].oa}`, primary: true, cls: 'line2', onClick: () => setTimeout(() => openQr(rec.id, 'branch')) }, { label: 'ไว้ทีหลัง' }]
+    : [{ label: 'แสดง QR รับแต้ม', primary: true, onClick: () => setTimeout(() => openQr(rec.id)) }, { label: 'ไว้ทีหลัง' }];
   const fail = e => { sfx('error'); if (e?.auth) { db = null; paint(); } toast(e?.message || 'ทำรายการไม่สำเร็จ'); };
 
   async function refresh() {
@@ -131,7 +139,8 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   const who2 = r => r.src === 'web' ? `ออนไลน์${r.name ? ' · ' + esc(r.name) : ''}` : esc(r.staff || '');
   const paneP = l => { l = l.filter(hit).slice().sort((a, b) => b.at - a.at);
     const L = line[br], miss = L?.oa && L.cards < 3 ? `<p class="spd__warn" role="note">สาขา${esc(B().name)} ใช้ LINE OA ${esc(L.oa)} แต่ตั้ง QR รับแต้มไว้ ${L.cards}/3 ค่า ${mgr() ? 'ใส่ลิงก์ที่แท็บ "ตั้งค่า"' : 'แจ้งผู้จัดการให้ใส่ลิงก์'} ระหว่างนี้แต้มค่าที่ยังไม่ได้ตั้งจะเข้า OA หลัก @514zlsyy</p>` : '';
-    return miss + `<p class="spd__hint">ลูกค้ายื่นมือถือมา: ① เปิด QR ของรายการนั้นให้สแกนด้วย LINE แล้วกด "สแกนแล้ว" (QR ซ่อนเองใน 60 วิ เปิดไม่ได้อีกหลังยืนยัน) ② จอจะขึ้น QR แอดไลน์ บอกลูกค้าส่งสลิปในแชทเพื่อรับแต้มเพิ่ม</p>` + (l.length ? `<ul class="spd__q">${l.map(r => `<li><span class="spd__pt disp" style="--c:${TIERS['p' + Math.min(3, r.pts)]?.c}">+${r.pts}</span><div><b>${r.src === 'web' ? 'โค้ด' : 'รายการ'} ${esc(r.bill)}</b><small>${esc(db.branches[r.b]?.name || r.b)} · ${tm(r.at)} · ${who2(r)}${r.acct ? ` · ${esc(r.acct)}` : ''}${r.qrViews ? ` · <i class="spd__tag">เปิด QR แล้ว ${r.qrViews} ครั้ง</i>` : ''}</small></div><div class="spd__acts"><button type="button" class="abtn line" data-qr="${esc(r.id)}">${ic('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2')}แสดง QR</button>${r.qrViews ? `<button type="button" class="abtn sm" data-ok="${esc(r.id)}">สแกนแล้ว</button>` : ''}</div></li>`).join('')}</ul>` : `<p class="empty">${q ? 'ไม่พบรายการที่ค้นหา' : 'ไม่มีแต้มรอสแกน'}</p>`); };
+    return miss + `<p class="spd__hint">ลูกค้ายื่นมือถือมา: ① เปิด QR ของรายการนั้นให้สแกนด้วย LINE แล้วกด "สแกนแล้ว" (QR ซ่อนเองใน 60 วิ เปิดไม่ได้อีกหลังยืนยัน) ② จอจะขึ้น QR แอดไลน์ บอกลูกค้าส่งสลิปในแชทเพื่อรับแต้มเพิ่ม</p>` + (l.length ? `<ul class="spd__q">${l.map(r => `<li><span class="spd__pt disp" style="--c:${TIERS['p' + Math.min(3, r.pts)]?.c}">+${r.pts}</span><div><b>${r.src === 'web' ? 'โค้ด' : 'รายการ'} ${esc(r.bill)}</b><small>${esc(db.branches[r.b]?.name || r.b)} · ${tm(r.at)} · ${who2(r)}${r.acct ? ` · ${esc(r.acct)}` : ''}${r.qrViews ? ` · <i class="spd__tag">เปิด QR แล้ว ${r.qrViews} ครั้ง</i>` : ''}</small></div><div class="spd__acts">${two(r.b) ? `<button type="button" class="abtn line" data-qr="${esc(r.id)}" data-card="main">${ic('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2')}+${r.pts} แต้ม · LINE หลัก<small>${esc(LINE_OA.id)}</small></button><button type="button" class="abtn line2" data-qr="${esc(r.id)}" data-card="branch">${ic('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2')}+${r.pts} แต้ม · LINE สาขา${esc(db.branches[r.b]?.name || '')}<small>${esc(line[r.b].oa)}</small></button>`
+          : `<button type="button" class="abtn line" data-qr="${esc(r.id)}">${ic('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2')}แสดง QR</button>`}${r.qrViews ? `<button type="button" class="abtn sm" data-ok="${esc(r.id)}">สแกนแล้ว</button>` : ''}</div></li>`).join('')}</ul>` : `<p class="empty">${q ? 'ไม่พบรายการที่ค้นหา' : 'ไม่มีแต้มรอสแกน'}</p>`); };
   const paneW = (_, l) => { l = l.filter(hit);
     return `<p class="spd__hint">สมาชิกที่หมุนออนไลน์แล้วเลือกรับของที่สาขา${esc(B().name)} ตรวจโค้ดกับมือถือลูกค้า แล้วกดมอบของ</p>` + (l.length ? `<ul class="spd__q">${l.map(r => { const x = B().items.find(y => y.id === r.item) || { id: r.item, emoji: r.emoji }; return `<li>${picHTML(x, 'sm')}<div><b>${esc(r.itemName)}</b><small>โค้ด <b>${esc(r.bill)}</b> · ${who2(r)} · ${esc(r.acct || '')}</small></div><button type="button" class="abtn y" data-give="${esc(r.id)}">มอบของแล้ว</button></li>`; }).join('')}</ul>` : `<p class="empty">${q ? 'ไม่พบรายการที่ค้นหา' : 'ไม่มีของรอรับ'}</p>`); };
   const paneC = (_, __, cs) => { const l = cs.filter(c => !q || norm(c.phone).includes(norm(q)) || norm(c.name).includes(norm(q)));
@@ -227,7 +236,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     $('#spdGo2').onclick = () => { $('#spdStage').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' }); go(); };
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act));
     wireOdds();
-    root.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => openQr(b.dataset.qr));
+    root.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => openQr(b.dataset.qr, b.dataset.card));
     root.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => ptsDone(b.dataset.ok));
     root.querySelectorAll('[data-give]').forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await store.give(b.dataset.give, who); log('spin', `มอบ ${r.itemName} ให้สมาชิก โค้ด ${r.bill}`, r.bill); sfx('bell'); toast(`มอบ ${r.itemName} แล้ว`); } catch (e) { fail(e); } refresh(); });
     root.querySelectorAll('[data-hide]').forEach(b => b.onclick = async () => { const x = B().items.find(y => y.id === b.dataset.hide); try { await store.hidePrize(br, b.dataset.hide, who); log('spin', `ซ่อนของรางวัล ${x?.name} (${B().name})`); } catch (e) { fail(e); } refresh(); });
@@ -272,21 +281,23 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   }
 
   /* ---------- LINE points QR ---------- */
-  async function openQr(id) {
+  async function openQr(id, card) {
     if (document.querySelector('.spq')) return;
-    let r; try { r = await store.pointsQr(id); } catch (e) { fail(e); return refresh(); }
-    log('spin', `เปิด QR LINE +${r.pts} แต้ม ${r.record.bill} (ครั้งที่ ${r.views})`, r.record.bill); sfx('pop');
-    qrPop({ pts: r.pts, url: r.url, oa: r.oa, views: r.views, bill: r.record.bill,
+    let r; try { r = await store.pointsQr(id, card); } catch (e) { fail(e); return refresh(); }
+    const oa = r.oa || (card === 'main' ? LINE_OA.id : null), where = card === 'main' ? ' · LINE หลัก' : r.oa ? ' · LINE ' + r.oa : '';
+    lastCard[id] = r.oa || null;
+    log('spin', `เปิด QR LINE +${r.pts} แต้ม${where} ${r.record.bill} (ครั้งที่ ${r.views})`, r.record.bill); sfx('pop');
+    qrPop({ pts: r.pts, url: r.url, oa, views: r.views, bill: r.record.bill,
       onDone: () => ptsDone(id, true, isJoinLink(r.url)),
-      onAgain: async () => { const n = await store.pointsQr(id); log('spin', `เปิด QR LINE อีกครั้ง ${n.record.bill} (ครั้งที่ ${n.views})`, n.record.bill); return { url: n.url, oa: n.oa, views: n.views }; },
+      onAgain: async () => { const n = await store.pointsQr(id, card); log('spin', `เปิด QR LINE อีกครั้ง${where} ${n.record.bill} (ครั้งที่ ${n.views})`, n.record.bill); return { url: n.url, oa: n.oa || oa, views: n.views }; },
       onError: fail, onClose: () => refresh() });
   }
   async function ptsDone(id, fromPop, joined) {
     try { const r = await store.pointsDone(id, who);
       // an add-friend QR instead of points: the customer is already in the OA's chat, so there is no step 2
-      if (joined) { log('spin', `ลูกค้าแอดไลน์ ${oaOf(r.b || br) || ''} แทนรับแต้ม ${r.bill}`, r.bill); sfx('bell'); toast(`ลูกค้าแอดไลน์แล้ว (${r.bill})`); }
+      if (joined) { log('spin', `ลูกค้าแอดไลน์ ${lastCard[id] || oaOf(r.b || br) || ''} แทนรับแต้ม ${r.bill}`, r.bill); sfx('bell'); toast(`ลูกค้าแอดไลน์แล้ว (${r.bill})`); }
       else { log('spin', `ลูกค้าสแกนรับ +${r.pts} แต้ม ${r.bill}`, r.bill); sfx('bell'); toast(`ให้ +${r.pts} แต้ม แล้ว (${r.bill})`);
-        slipPop({ mode: 'slip', pts: r.pts, bill: r.bill, oa: oaOf(r.b || br) }); } }
+        slipPop({ mode: 'slip', pts: r.pts, bill: r.bill, oa: id in lastCard ? lastCard[id] : oaOf(r.b || br) }); } }
     catch (e) { if (fromPop) throw e; fail(e); }
     if (!fromPop) refresh();
   }
@@ -323,7 +334,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     const res2 = root.querySelector('#spdRes'); if (res2) { res2.innerHTML = T.gift ? `<b>${T.th}!</b> ให้ลูกค้าเลือกของ` : `<b>+${T.pts} แต้ม</b> เปิด QR LINE ให้ลูกค้าสแกน`; res2.classList.add('on'); }
     if (T.gift) openChoose();
     else winPop({ kicker: `รายการ ${r.bill}`, title: 'ได้แต้มสะสม!', pts: T.pts, color: T.c, sub: 'ขอมือถือลูกค้า แล้วเปิด QR LINE OA ให้สแกนรับแต้ม',
-      actions: [{ label: 'แสดง QR รับแต้ม', primary: true, onClick: () => setTimeout(() => openQr(r.id)) }, { label: 'ไว้ทีหลัง' }] });
+      actions: qrActs(r) });
   }
 
   /* the customer picks one gift from the group they hit. Real spins can't be closed without a pick (the banner brings it back) */
@@ -346,7 +357,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       catch (e) { toast(e.message); sfx('error'); close(); await refresh(); return openChoose(); }
       close(); await refresh();
       if (rec.pts) { log('spin', `ของหมด เปลี่ยนเป็น +1 แต้ม รายการ ${rec.bill}`, rec.bill);
-        return winPop({ kicker: `รายการ ${rec.bill}`, title: 'ได้แต้มสะสม!', pts: 1, color: TIERS.p1.c, sub: 'ของกลุ่มนี้หมด เปลี่ยนเป็น 1 แต้ม', actions: [{ label: 'แสดง QR รับแต้ม', primary: true, onClick: () => setTimeout(() => openQr(rec.id)) }, { label: 'ไว้ทีหลัง' }] }); }
+        return winPop({ kicker: `รายการ ${rec.bill}`, title: 'ได้แต้มสะสม!', pts: 1, color: TIERS.p1.c, sub: 'ของกลุ่มนี้หมด เปลี่ยนเป็น 1 แต้ม', actions: qrActs(rec) }); }
       const x = db.branches[rec.b]?.items.find(y => y.id === rec.item) || { id: rec.item, emoji: rec.emoji };
       log('spin', `ลูกค้าเลือก ${rec.itemName} รายการ ${rec.bill}`, rec.bill); sfx('bell');
       winPop({ kicker: `รายการ ${rec.bill}`, title: rec.itemName, item: x, color: tint(T), sub: 'ตัดสต็อกแล้ว มอบของให้ลูกค้าได้เลย' }); };

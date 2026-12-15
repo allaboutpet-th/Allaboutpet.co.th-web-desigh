@@ -158,7 +158,7 @@ export const picHTML = (x, cls = '') => `<span class="spic ${cls}" data-emoji="$
 export const webCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(6); crypto.getRandomValues(a); return 'W' + [...a].map(n => A[n % A.length]).join(''); };
 
 /* the "you got it" popup: big picture, name, a line, optional pickup code, buttons. Confetti unless reduced motion.
-   o: { kicker, title, item?, pts?, color, ink, sub, code, codeNote, actions: [{ label, href?, primary?, onClick? }] } → close() */
+   o: { kicker, title, item?, pts?, color, ink, sub, code, codeNote, actions: [{ label, href?, primary?, cls?, onClick? }] } → close() */
 export function winPop(o) {
   const el = document.createElement('div'); el.className = 'spw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'spwH');
   const cols = ['#FFD873', '#E9B4CA', '#9FDFA6', '#A0C8E3', '#BDAAE6', '#FFB39E', '#fff'];
@@ -170,7 +170,7 @@ export function winPop(o) {
     <h2 id="spwH" class="spw__h">${escH(o.title)}</h2>
     ${o.sub ? `<p class="spw__sub">${escH(o.sub)}</p>` : ''}
     ${o.code ? `<div class="spw__code"><span>โค้ดรับรางวัล</span><b class="disp">${escH(o.code)}</b>${o.codeNote ? `<small>${escH(o.codeNote)}</small>` : ''}</div>` : ''}
-    <div class="spw__act">${(o.actions || [{ label: 'ปิด', primary: true }]).map((a, i) => a.href ? `<a class="spw__b${a.primary ? ' p' : ''}" href="${escH(a.href)}" data-i="${i}">${escH(a.label)}</a>` : `<button type="button" class="spw__b${a.primary ? ' p' : ''}" data-i="${i}">${escH(a.label)}</button>`).join('')}</div></div>`;
+    <div class="spw__act">${(o.actions || [{ label: 'ปิด', primary: true }]).map((a, i) => a.href ? `<a class="spw__b${a.primary ? ' p' : ''}" href="${escH(a.href)}" data-i="${i}">${escH(a.label)}</a>` : `<button type="button" class="spw__b${a.primary ? ' p' : ''}${a.cls ? ' ' + escH(a.cls) : ''}" data-i="${i}">${escH(a.label)}</button>`).join('')}</div></div>`;
   document.body.append(el);
   const close = () => { el.remove(); removeEventListener('keydown', key); };
   const key = e => { if (e.key === 'Escape') close(); };
