@@ -190,6 +190,9 @@ export function qrSVG(url, label = 'QR รับแต้ม LINE') {
   return `<svg class="spq__svg" viewBox="0 0 ${n + m * 2} ${n + m * 2}" shape-rendering="crispEdges" role="img" aria-label="${escH(label)}"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#06C755"/></svg>`;
 }
 /* o: { pts, url, views, bill, who, onDone(): Promise, onAgain(): Promise<{url,views}> } */
+/* a branch can put its OA's add-friend link where a points link goes (จุฬา while its points are being sorted out):
+   the popup then asks the customer to add the OA instead of promising points */
+export const isJoinLink = u => /^https:\/\/line\.me\/R\/ti\/p\//.test(u || '');
 export function qrPop(o) {
   const el = document.createElement('div'); el.className = 'spq'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'spqH');
   const T = TIERS['p' + Math.min(3, o.pts)] || TIERS.p1; let timer = 0, left = 60, cur = o;
@@ -197,10 +200,11 @@ export function qrPop(o) {
     el.innerHTML = `<div class="spq__card" style="--c:${T.c}">
       <button type="button" class="spq__x" data-close aria-label="ปิด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <p class="spq__k"><span>LINE OA · ALLABOUTPET${cur.oa ? ' ' + escH(cur.oa) : ''}</span><span>${escH(cur.bill)}</span></p>
-      <h2 id="spqH" class="spq__h"><b class="disp">+${cur.pts}</b> แต้ม <small>สแกนด้วยกล้องหรือแอป LINE</small></h2>
-      <div class="spq__qr${left <= 0 ? ' off' : ''}">${left > 0 ? qrSVG(cur.url) : '<p>ซ่อน QR แล้ว<br><small>กดแสดงอีกครั้งถ้าลูกค้ายังไม่ได้สแกน</small></p>'}</div>
+      ${isJoinLink(cur.url) ? `<h2 id="spqH" class="spq__h spq__h--s">สแกนแอดไลน์ <small>LINE OA ${escH(cur.oa || '')} · สแกนด้วยกล้องหรือแอป LINE</small></h2>`
+        : `<h2 id="spqH" class="spq__h"><b class="disp">+${cur.pts}</b> แต้ม <small>สแกนด้วยกล้องหรือแอป LINE</small></h2>`}
+      <div class="spq__qr${left <= 0 ? ' off' : ''}">${left > 0 ? qrSVG(cur.url, isJoinLink(cur.url) ? 'QR แอด LINE OA ' + (cur.oa || '') : undefined) : '<p>ซ่อน QR แล้ว<br><small>กดแสดงอีกครั้งถ้าลูกค้ายังไม่ได้สแกน</small></p>'}</div>
       <p class="spq__meta">${left > 0 ? `<span class="spq__t" aria-live="off">ซ่อนอัตโนมัติใน <b>${left}</b> วิ</span>` : ''}<span>เปิดครั้งที่ ${cur.views}${cur.views > 1 ? ' · ตรวจสอบก่อนให้สแกนซ้ำ' : ''}</span></p>
-      <div class="spq__act"><button type="button" class="spq__ok" data-ok>ลูกค้าสแกนรับแต้มแล้ว</button>${left > 0 ? '' : '<button type="button" class="spq__b" data-again>แสดงอีกครั้ง</button>'}<button type="button" class="spq__b" data-x>ปิด</button></div>
+      <div class="spq__act"><button type="button" class="spq__ok" data-ok>${isJoinLink(cur.url) ? 'ลูกค้าแอดไลน์แล้ว' : 'ลูกค้าสแกนรับแต้มแล้ว'}</button>${left > 0 ? '' : '<button type="button" class="spq__b" data-again>แสดงอีกครั้ง</button>'}<button type="button" class="spq__b" data-x>ปิด</button></div>
     </div>`;
     el.querySelector('[data-ok]').onclick = async e => { e.target.disabled = true; try { await o.onDone(); close(); } catch (err) { e.target.disabled = false; o.onError?.(err); } };
     el.querySelector('[data-x]').onclick = el.querySelector('[data-close]').onclick = close;

@@ -134,7 +134,7 @@ export const store = {
     let o = String(oa || '').trim().toLowerCase(); if (o && o[0] !== '@') o = '@' + o;
     if (o && !/^@[a-z0-9._-]{3,30}$/.test(o)) throw new Error('LINE ID ของ OA ไม่ถูกต้อง (เช่น @378vocgx)');
     const qq = q.map(x => String(x || '').trim() || null);
-    qq.forEach((x, i) => { if (x && !/^https:\/\/liff\.line\.me\//.test(x)) throw new Error(`ลิงก์ QR ${i + 1} แต้ม ต้องขึ้นต้นด้วย https://liff.line.me/`); });
+    qq.forEach((x, i) => { if (x && !/^https:\/\/(liff\.line\.me\/|line\.me\/R\/ti\/p\/@[a-z0-9._-]{3,30}$)/.test(x)) throw new Error(`ลิงก์ QR ${i + 1} แต้ม ต้องเป็น https://liff.line.me/… หรือลิงก์แอดไลน์ https://line.me/R/ti/p/@…`); });
     const d = load(); d.line = { ...(d.line || {}), [b]: { oa: o || null, q: qq } }; persist(d); return this.lineSetup();
   },
   async pointsDone(id, by) {
