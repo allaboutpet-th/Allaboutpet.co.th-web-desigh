@@ -13,9 +13,18 @@ create table if not exists public.spin_branch_line (
 alter table public.spin_branch_line enable row level security;
 revoke all on public.spin_branch_line from anon, authenticated;
 
-insert into public.spin_branch_line (branch_id, oa)
-select 'chula', '@378vocgx' where exists (select 1 from public.spin_branches where id = 'chula')
-on conflict (branch_id) do update set oa = coalesce(public.spin_branch_line.oa, excluded.oa);
+-- จุฬา: LINE OA @378vocgx and its reward card's printable point QR codes (คิวอาร์โค้ดสำหรับปรินท์, 1-4 points).
+-- Links already saved from the desk are kept when this file is run again.
+insert into public.spin_branch_line (branch_id, oa, q1, q2, q3, q4)
+select 'chula', '@378vocgx',
+  'https://liff.line.me/1654883656-XqwKRkd4/?searchId=378vocgx&shopcardProgramId=01HG807FZ37YNAE4H203WJYC82&printablePointId=EC025A9B683CF61B6554B1060DBF4AAE',
+  'https://liff.line.me/1654883656-XqwKRkd4/?searchId=378vocgx&shopcardProgramId=01HG807FZ37YNAE4H203WJYC82&printablePointId=E50AC2BBF78C838D556145485744FD8B',
+  'https://liff.line.me/1654883656-XqwKRkd4/?searchId=378vocgx&shopcardProgramId=01HG807FZ37YNAE4H203WJYC82&printablePointId=E50AC2BBF78C838DCA942B2820565DF9',
+  'https://liff.line.me/1654883656-XqwKRkd4/?searchId=378vocgx&shopcardProgramId=01HG807FZ37YNAE4H203WJYC82&printablePointId=E50AC2BBF78C838DF33A539DBC2500DA'
+where exists (select 1 from public.spin_branches where id = 'chula')
+on conflict (branch_id) do update set oa = coalesce(public.spin_branch_line.oa, excluded.oa),
+  q1 = coalesce(public.spin_branch_line.q1, excluded.q1), q2 = coalesce(public.spin_branch_line.q2, excluded.q2),
+  q3 = coalesce(public.spin_branch_line.q3, excluded.q3), q4 = coalesce(public.spin_branch_line.q4, excluded.q4);
 
 -- every staff session: { branch: { oa, cards } }; managers also get the four point links to edit
 create or replace function public.spin_line_setup(p_token uuid) returns jsonb
