@@ -3170,3 +3170,28 @@ body.menu-open.has-bar .hd{top:0}
 .spd__line{margin-top:22px;padding-top:16px;border-top:2px dashed #0002;display:grid;gap:10px;max-width:640px}
 .spd__line h3{margin:0;font-size:18px}
 .spd__line input{min-width:0;width:100%}
+
+/* back office → members on this site (memberAdmin.js) */
+.mba__head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.mba__head h2{margin:0}
+.mba__why{padding:14px 16px;border:var(--line);background:#FFF7DD;font-weight:600}
+.mba__chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}
+.mba__chips button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px;border:var(--line);background:var(--c);color:#000;font:700 14px/1.2 'Anuphan',sans-serif;text-align:left;cursor:pointer}
+.mba__chips button b{font-size:1.55rem;line-height:1}
+.mba__chips button[aria-pressed="true"]{box-shadow:3px 3px 0 #000}
+.mba__tbl{background:#fff;border:var(--line);max-height:520px;overflow:auto;margin:12px 0}
+.mba__tbl table{width:100%;min-width:720px;border-collapse:collapse;text-align:left}
+.mba__tbl th{position:sticky;top:0;background:#000;color:#fff;padding:12px;font-weight:700;white-space:nowrap}
+.mba__tbl td{padding:10px 12px;border-bottom:1px solid #ddd;white-space:nowrap;vertical-align:top}
+.mba__tbl td small{display:block;color:#555;font-size:12.5px}
+.mba__tbl tr:nth-child(even) td{background:#FAF8F3}
+.mba__ch{display:inline-block;padding:3px 10px;border:1.5px solid #000;border-radius:999px;background:var(--c);font-style:normal;font-weight:700;font-size:13px}
+.mba__none{text-align:center!important;color:#555;padding:22px!important}
+.mba__imp{border:var(--line);background:#fff;padding:0 16px;margin-top:14px}
+.mba__imp summary{cursor:pointer;padding:14px 0;font-weight:800}
+.mba__how{margin:0 0 12px;padding-left:20px;line-height:1.7}
+.mba__how a{font-weight:700;overflow-wrap:anywhere}
+.mba__pick{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mba__pick input{flex:1 1 220px;min-width:0;max-width:100%}
+.mba__note{color:#7A3B00;font-size:13.5px;margin:10px 0}
+.mba__ok{padding:10px 12px;background:#E3F7E8;border:1.5px solid #0B7A3B;font-weight:600;margin:0 0 14px}
