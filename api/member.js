@@ -6,6 +6,7 @@
      SUPABASE_SECRET_KEY                                    (already set for the LINE payments)
      GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET     (Google sign-in; same client as the old site)
      LINE_LOGIN_CHANNEL_ID, LINE_LOGIN_CHANNEL_SECRET       (LINE Login channel; same as the old site)
+     MEMBER_ORIGINS  (optional) other addresses that show this site through a rewrite, e.g. https://allaboutpet.co.th
    The Google / LINE redirect URI is this site's root with a slash, e.g. https://allaboutpet.co.th/ */
 import { createHash, createPublicKey, randomBytes, scryptSync, timingSafeEqual, verify } from 'node:crypto';
 
@@ -81,10 +82,15 @@ async function socialIdentity(provider, origin, code, verifier, nonce) {
 }
 
 /* ---------- request helpers ---------- */
+/* the page's own address, or one listed in MEMBER_ORIGINS (comma-separated, e.g. "https://allaboutpet.co.th,https://www.allaboutpet.co.th")
+   for a domain that reaches this site through another host's rewrite (Render, while the DNS still points there) */
+const extra = () => env('MEMBER_ORIGINS').split(',').map(v => v.trim()).filter(v => /^https:\/\/[a-z0-9.-]+$/.test(v));
 function originOf(req) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
   const o = String(req.headers.origin || '');
-  if (!host || !o) return null;
+  if (!o) return null;
+  if (extra().includes(o)) return o;
+  if (!host) return null;
   const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
   return o === `https://${host}` || (local && o === `http://${host}`) ? o : null;
 }

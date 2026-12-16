@@ -1,4 +1,5 @@
-const origin = 'https://allaboutpet.co.th';
+// the old main site's member system on Render (all-about-pet.onrender.com). Members now live on this site (members.js); kept for the back office import only.
+const origin = 'https://all-about-pet.onrender.com';
 const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
 const storeKey = 'shop-customer-session';
 const staffKey = 'shop-staff-session';
@@ -178,7 +179,7 @@ export function memberPanel(root) {
   </style>
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <h2>สมาชิก</h2>
-    <a class="abtn" href="https://allaboutpet.co.th/admin/members/" target="_blank" rel="noopener">จัดการสมาชิกและคะแนน ↗</a>
+    <a class="abtn" href="${origin}/admin/members/" target="_blank" rel="noopener">จัดการสมาชิกและคะแนน ↗</a>
   </div>
   <p role="status">กำลังเชื่อมข้อมูลสมาชิก…</p>
   <div class="member-grid" data-counts></div>
