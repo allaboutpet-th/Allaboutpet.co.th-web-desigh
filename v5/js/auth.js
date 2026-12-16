@@ -1,4 +1,4 @@
-import { currentMember, leaveShop, connect, loginHere, socialStart, registerHere, pendingSignup, signupAccept, signupCancel } from './shared-members.js';
+import { currentMember, leaveShop, connect, loginHere, socialStart, registerHere, pendingSignup, signupAccept, signupCancel } from './members.js';
 /* Existing device accounts remain available separately from store accounts. */
 import { PRODUCTS, bitURL } from './data.js';
 import { RM, esc, toast } from './main.js';
