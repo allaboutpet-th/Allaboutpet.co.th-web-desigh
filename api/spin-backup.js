@@ -3,7 +3,7 @@
      SPIN_BACKUP_REPO   owner/name of a private repository, e.g. tgnntg-ctrl/aap-spin-backups (never this public site repo)
      SPIN_BACKUP_TOKEN  a fine-grained GitHub token with "Contents: Read and write" on that one repository only
    Files never overwrite each other: spin/<date>/<branch>/<time>-<random>.json. Body: { branch, staff, data }. */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 const env = k => process.env[k] || '';
 const MAX = 2_000_000; // bytes of JSON
@@ -28,18 +28,32 @@ export default async function handler(req, res) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) return send(res, 503, { error: 'ยังไม่ได้ตั้งที่เก็บไฟล์สำรอง' });
   let b; try { b = await readBody(req); } catch { return send(res, 400, { error: 'ไฟล์ใหญ่เกินหรืออ่านไม่ได้' }); }
   const d = b?.data;
-  if (!d || d.v !== 1 || typeof d.branches !== 'object' || !Array.isArray(d.records)) return send(res, 400, { error: 'ข้อมูลไม่ใช่ไฟล์วงล้อ' });
+  if (!d || d.v !== 1 || !d.branches || typeof d.branches !== 'object' || !Array.isArray(d.records)) return send(res, 400, { error: 'ข้อมูลไม่ใช่ไฟล์วงล้อ' });
   const json = JSON.stringify(d, null, 1);
-  if (json.length > MAX) return send(res, 400, { error: 'ไฟล์ใหญ่เกิน' });
+  if (Buffer.byteLength(json) > MAX) return send(res, 400, { error: 'ไฟล์ใหญ่เกิน' });
   const branch = String(b.branch || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30) || 'unknown';
   const staff = String(b.staff || '').replace(/[\r\n]/g, ' ').slice(0, 60);
-  const now = new Date(Date.now() + 7 * 3600e3).toISOString(); // Bangkok time
-  const path = `spin/${now.slice(0, 10)}/${branch}/${now.slice(11, 19).replace(/:/g, '')}-${randomBytes(3).toString('hex')}.json`;
+  const record = b.recordId == null ? null : d.records.find(r => r?.id === b.recordId);
+  if (b.recordId != null && (!record || !/^[a-z0-9-]{1,40}$/.test(record.id) || record.b !== branch ||
+    !['pts-ok', 'done'].includes(record.st) || !Number.isSafeInteger(record.at) || record.at < 0 || record.at > Date.now() + 3600e3)) {
+    return send(res, 400, { error: 'รายการนี้ยังไม่พร้อมสำรอง' });
+  }
+  const now = new Date((record?.at ?? Date.now()) + 7 * 3600e3).toISOString(); // Bangkok time
+  const suffix = record ? record.id + '-' + createHash('sha256').update(json).digest('hex').slice(0, 16) : randomBytes(3).toString('hex');
+  const path = `spin/${now.slice(0, 10)}/${branch}/${now.slice(11, 19).replace(/:/g, '')}-${suffix}.json`;
+  const url = `https://api.github.com/repos/${repo}/contents/${path}`;
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'aap-spin-backup', 'Content-Type': 'application/json' };
+  const signal = AbortSignal.timeout(15000);
   let r;
   try {
-    r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, { method: 'PUT', signal: AbortSignal.timeout(15000),
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'aap-spin-backup', 'Content-Type': 'application/json' },
+    r = await fetch(url, { method: 'PUT', signal, headers,
       body: JSON.stringify({ message: `วงล้อ ${branch} ${now.slice(0, 16).replace('T', ' ')}${staff ? ' · ' + staff : ''} (${d.records.length} รายการ)`, content: Buffer.from(json).toString('base64') }) });
+    // A retry after a lost response can encounter the file already written.
+    if (record && [409, 422].includes(r.status)) {
+      const existing = await fetch(url, { headers, signal });
+      const expected = createHash('sha1').update(`blob ${Buffer.byteLength(json)}\0`).update(json).digest('hex');
+      if (existing.ok && (await existing.json()).sha === expected) return send(res, 200, { ok: true, path });
+    }
   } catch { return send(res, 502, { error: 'ส่งขึ้นระบบไม่ได้' }); }
   if (!r.ok) { console.error('spin-backup github', r.status, (await r.text().catch(() => '')).slice(0, 200)); return send(res, 502, { error: 'ส่งขึ้นระบบไม่ได้' }); }
   return send(res, 200, { ok: true, path });
