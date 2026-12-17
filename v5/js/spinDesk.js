@@ -5,7 +5,7 @@
    Tabs: points + QR, online pickups, customers, history, stock (with each gift's tier), odds per branch, settings. Data: spinStore (Supabase or this browser).
    "จอลูกค้า" blows the wheel up to the whole screen so the customer can watch it turn. ---------- */
 import { TIERS, GIFT_TIERS, ids, items, live, inStock, giftsLeft, slots, draw, layout, oddsKeys, oddsOf, equalW, chances, r1, dayKey, wheelSVG, turn, picHTML, winPop, qrPop, slipPop, isJoinLink, tint, canStore, fromFile, save } from './spin.js';
-import { store } from './spinStore.js';
+import { store, spinOffline } from './spinStore.js';
 import { LINE_OA } from './spinConfig.js';
 import { RM, esc, toast } from './main.js';
 import { sfx } from './sfx.js';
@@ -238,7 +238,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     wireOdds();
     root.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => openQr(b.dataset.qr, b.dataset.card));
     root.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => ptsDone(b.dataset.ok));
-    root.querySelectorAll('[data-give]').forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await store.give(b.dataset.give, who); log('spin', `มอบ ${r.itemName} ให้สมาชิก โค้ด ${r.bill}`, r.bill); sfx('bell'); toast(`มอบ ${r.itemName} แล้ว`); } catch (e) { fail(e); } refresh(); });
+    root.querySelectorAll('[data-give]').forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await store.give(b.dataset.give, who); dirty(); log('spin', `มอบ ${r.itemName} ให้สมาชิก โค้ด ${r.bill}`, r.bill); sfx('bell'); toast(`มอบ ${r.itemName} แล้ว`); } catch (e) { fail(e); } refresh(); });
     root.querySelectorAll('[data-hide]').forEach(b => b.onclick = async () => { const x = B().items.find(y => y.id === b.dataset.hide); try { await store.hidePrize(br, b.dataset.hide, who); log('spin', `ซ่อนของรางวัล ${x?.name} (${B().name})`); } catch (e) { fail(e); } refresh(); });
     const f = $('#spdFile'); if (f) f.onchange = async () => { const file = f.files[0]; if (!file) return; try { pendingFile = { name: file.name, d: fromFile(JSON.parse(await file.text())) }; } catch (e) { toast(e.message || 'อ่านไฟล์ไม่ได้'); } paint(); };
   }
@@ -292,8 +292,29 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       onAgain: async () => { const n = await store.pointsQr(id, card); log('spin', `เปิด QR LINE อีกครั้ง${where} ${n.record.bill} (ครั้งที่ ${n.views})`, n.record.bill); return { url: n.url, oa: n.oa || oa, views: n.views }; },
       onError: fail, onClose: () => refresh() });
   }
+  /* emergency mode (Supabase down, data only on this device): after every change, once no other pop-up is open,
+     a pop-up with one button saves a backup file. It can't be closed any other way, so nothing is lost if the device fails. */
+  let needBk = false, bkT = 0;
+  const backupName = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `AAP_12-12_Spin_${dayKey(Date.now())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.json`; };
+  const dirty = () => { if (spinOffline) needBk = true; };
+  function backupPop() {
+    if (!needBk || busy || !db || document.querySelector('.spd__sheet,.spq,.spw')) return;
+    needBk = false;
+    const el = document.createElement('div'); el.className = 'spd__sheet spd__bk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'spdBkH');
+    el.innerHTML = `<div class="spd__card" style="--c:#9FDFA6;--k:#14112A"><p class="spd__ck">ระบบออนไลน์ปิดชั่วคราว · ข้อมูลอยู่ในเครื่องนี้</p>
+      <h2 id="spdBkH">💾 กดบันทึกไฟล์สำรอง</h2><p class="spd__bkp">กดปุ่มด้านล่าง 1 ครั้ง เครื่องจะเก็บไฟล์การหมุนไว้ แล้วกลับไปหมุนต่อได้เลย</p>
+      <div class="spd__cf"><button type="button" class="spd__go" data-bk>บันทึกไฟล์สำรอง</button></div></div>`;
+    document.body.append(el); sfx('pop');
+    const b = el.querySelector('[data-bk]'); b.focus();
+    b.onclick = () => { b.disabled = true;
+      try { download(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), backupName()); log('spin', 'สำรอง JSON (อัตโนมัติ)'); }
+      catch { b.disabled = false; return toast('บันทึกไฟล์ไม่ได้ ลองกดอีกครั้ง'); }
+      b.textContent = '✓ บันทึกแล้ว'; sfx('bell'); setTimeout(() => { el.remove(); root.querySelector('#spdGo')?.focus(); }, 900); };
+  }
+  if (spinOffline) bkT = setInterval(backupPop, 800);
+
   async function ptsDone(id, fromPop, joined) {
-    try { const r = await store.pointsDone(id, who);
+    try { const r = await store.pointsDone(id, who); dirty();
       // an add-friend QR instead of points: the customer is already in the OA's chat, so there is no step 2
       if (joined) { log('spin', `ลูกค้าแอดไลน์ ${lastCard[id] || oaOf(r.b || br) || ''} แทนรับแต้ม ${r.bill}`, r.bill); sfx('bell'); toast(`ลูกค้าแอดไลน์แล้ว (${r.bill})`); }
       else { log('spin', `ลูกค้าสแกนรับ +${r.pts} แต้ม ${r.bill}`, r.bill); sfx('bell'); toast(`ให้ +${r.pts} แต้ม แล้ว (${r.bill})`);
@@ -328,7 +349,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     res.textContent = 'กำลังหมุน…'; sfx('spin');
     rot = await turn(root.querySelector('#spdRot'), i, sl.length, { from: rot, reduce: RM, onTick: () => sfx('tap') });
     sfx(T.gift ? 'bell' : 'pop'); busy = false;
-    log('spin', `หมุนจริง รายการ ${r.bill} ได้ ${T.th}`, r.bill);
+    log('spin', `หมุนจริง รายการ ${r.bill} ได้ ${T.th}`, r.bill); dirty();
     form.bill = ''; form.amount = ''; form.phone = ''; form.name = '';
     await refresh();
     const res2 = root.querySelector('#spdRes'); if (res2) { res2.innerHTML = T.gift ? `<b>${T.th}!</b> ให้ลูกค้าเลือกของ` : `<b>+${T.pts} แต้ม</b> เปิด QR LINE ให้ลูกค้าสแกน`; res2.classList.add('on'); }
@@ -353,7 +374,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     done.onclick = async () => { if (!choice) return;
       if (demo) { const x = list.find(y => y.id === choice); close(); return winPop({ kicker: 'ทดลอง · ไม่ตัดสต็อก', title: x.name, item: x, color: tint(T) }); }
       done.disabled = true; let rec;
-      try { rec = await store.deskChoose({ id: r.id, item: choice, by: who }); }
+      try { rec = await store.deskChoose({ id: r.id, item: choice, by: who }); dirty(); }
       catch (e) { toast(e.message); sfx('error'); close(); await refresh(); return openChoose(); }
       close(); await refresh();
       if (rec.pts) { log('spin', `ของหมด เปลี่ยนเป็น +1 แต้ม รายการ ${rec.bill}`, rec.bill);
@@ -384,5 +405,5 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (!busy && db && S() && document.visibilityState === 'visible' && !document.querySelector('.spd__sheet,.spq,.spw') && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && root.contains(a))) refresh(); }, 20000);
   paint();
   if (!store.cloud || S()) refresh().then(() => { if (db && pendingRec()) openChoose(); });
-  return () => { alive = false; clearInterval(poll); removeEventListener('keydown', onKey); document.body.classList.remove('spd-big'); document.querySelectorAll('.spd__sheet,.spq').forEach(x => x.remove()); };
+  return () => { alive = false; clearInterval(poll); clearInterval(bkT); document.querySelector('.spd__bk')?.remove(); removeEventListener('keydown', onKey); document.body.classList.remove('spd-big'); document.querySelectorAll('.spd__sheet,.spq').forEach(x => x.remove()); };
 }

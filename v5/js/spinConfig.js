@@ -8,6 +8,12 @@ export const SUPABASE = {
   key: 'sb_publishable_0FT1qMMcjS-iaMZG_JKUSA_V5cZCDZp',
 };
 
+/* Emergency switch for when Supabase is down (e.g. its quota ran out): true = the 12.12 wheel runs in browser-only mode
+   on each branch's desk device (#desk), like the demo, while the rest of the site keeps using Supabase. Customers can't
+   spin online in this mode (nothing could stop repeat spins). Set back to false once Supabase answers again; records
+   made meanwhile stay on each desk device (export them from the desk's backup button). */
+export const SPIN_OFFLINE = true;
+
 /* LINE OA point cards for browser-only mode. With Supabase on, the links come from the spin_point_qr table instead,
    and staff only get one for a points spin that is still waiting. */
 export const LOCAL_QR = {
