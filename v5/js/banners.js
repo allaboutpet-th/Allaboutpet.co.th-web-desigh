@@ -3,9 +3,9 @@
    Without it (or before the SQL is run) banners live in this browser, starting from the examples below.
    A banner shows either an uploaded picture or up to 3 of our own 3D packs, so it follows the real pack photos. */
 import { calm } from './calm.js';
-import { SUPABASE } from './spinConfig.js';
 import { cloud, rpc, token } from './spinStore.js';
 import { upload } from './packStore.js';
+import { readPublic, toOrigin } from './cdn.js';
 import { byId, SHIP_FREE } from './data.js';
 import { thumb } from './gl.js';
 import { starburst } from './fx.js';
@@ -39,11 +39,8 @@ const keepLocal = l => { try { localStorage.setItem(LK, JSON.stringify(l)); } ca
 
 export async function fetchBanners(ms = 3500) {
   if (!cloud) return;
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-  try {
-    const r = await fetch(`${SUPABASE.url}/rest/v1/shop_banner?select=*&order=slot,sort,id`, { headers: { apikey: SUPABASE.key }, signal: ctl.signal });
-    if (r.ok) { LIST = (await r.json()).map(fromRow); READY = true; }
-  } catch {} finally { clearTimeout(t); }
+  const rows = await readPublic('banners', 'shop_banner?select=*&order=slot,sort,id', ms);
+  if (Array.isArray(rows)) { LIST = rows.map(fromRow); READY = true; }
 }
 const fromRow = r => ({ id: r.id, slot: r.slot, title: r.title, sub: r.sub || '', cta: r.cta || '', href: r.href || '', img: r.img || '', imgM: r.img_m || '', tag: r.tag || '', layout: r.layout || 'card', packs: r.packs || [], color: r.color || '', active: r.active, starts: r.starts || '', ends: r.ends || '', sort: r.sort || 0, by: r.updated_by, at: r.updated_at });
 
@@ -55,7 +52,7 @@ export const newId = slot => `${slot}-${Date.now().toString(36)}${Math.random().
 
 function needPin() { if (!token()) { const e = new Error('ใส่ PIN ผู้จัดการก่อน'); e.auth = true; throw e; } }
 export async function saveBanner(b) {
-  const row = { ...b, packs: (b.packs || []).filter(byId).slice(0, 3) };
+  const row = { ...toOrigin(b), packs: (b.packs || []).filter(byId).slice(0, 3) };
   if (bannerCloud()) {
     needPin();
     if (row.img?.startsWith('data:')) row.img = await upload('banner-' + row.id, row.img);
