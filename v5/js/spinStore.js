@@ -3,7 +3,7 @@
    local: this browser's localStorage, same rules, same record shape. Picked by spinConfig.js (empty key = local). ---------- */
 import { SUPABASE, LOCAL_QR, SPIN_OFFLINE } from './spinConfig.js';
 import { kget, kset, kdel, remembered } from './keep.js';
-import { TIERS, load, save, slots, inStock, draw, usedBill, webCode } from './spin.js';
+import { TIERS, KEY, load, save, slots, inStock, draw, usedBill, webCode } from './spin.js';
 
 export const cloud = !!(SUPABASE.url && SUPABASE.key);
 const sc = cloud && !SPIN_OFFLINE; // the wheel itself: Supabase, or this browser while the emergency switch is on
@@ -45,7 +45,35 @@ function localChoose(d, r, item, stAfter) {
   return r;
 }
 const spinOut = (d, b, amount) => { const sl = slots(d, b), i = draw(d, b, amount), t = sl[i]; return { sl, i, t, gift: !!TIERS[t].gift }; };
-const persist = d => { if (!save(d)) throw new Error('บันทึกไม่สำเร็จ พื้นที่ในเบราว์เซอร์อาจเต็ม'); };
+const persist = (d, finishingDraft = false) => { if (!finishingDraft && deskDraft()) throw new Error('กรุณาทำรายการที่ค้างให้เสร็จก่อน'); if (!save(d)) throw new Error('บันทึกไม่สำเร็จ พื้นที่ในเบราว์เซอร์อาจเต็ม'); };
+
+/* An emergency spin is recoverable after a reload, but becomes part of the
+   official local history only after its exact snapshot reached the backup repo. */
+const DRAFT_KEY = KEY + '-desk-draft';
+
+function deskDraft() {
+  return spinOffline ? JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null') : null;
+}
+
+function writeDraft(draft) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    throw new Error('เก็บรายการรอดำเนินการไม่ได้ พื้นที่ในเบราว์เซอร์อาจเต็ม');
+  }
+}
+
+function draftFor(id) {
+  const draft = deskDraft();
+  if (draft && draft.id !== id) throw new Error('กรุณาทำรายการที่ค้างให้เสร็จก่อน');
+  return draft;
+}
+
+function persistDesk(data, id) {
+  if (!spinOffline) return persist(data);
+  draftFor(id);
+  writeDraft({ id, data, uploaded: false });
+}
 
 /* =========================================================================================================== */
 export const store = {
@@ -97,10 +125,29 @@ export const store = {
   /* everything the desk shows: board (hidden items too) + records + customers */
   async desk() {
     if (sc) return rpc('spin_desk_state', { p_token: tk() });
-    const d = load(); return { ...d, customers: customersOf(d) };
+    const d = deskDraft()?.data || load(); return { ...d, customers: customersOf(d) };
+  },
+  pendingDeskSpin() {
+    const draft = deskDraft();
+    if (!draft) return null;
+    return { ...draft, record: findRec(draft.data, draft.id) };
+  },
+  markDeskBackup(id, data) {
+    const draft = draftFor(id);
+    if (!draft || JSON.stringify(draft.data) !== JSON.stringify(data)) {
+      throw new Error('รายการเปลี่ยนแล้ว กรุณาเปิดหน้าวงล้อใหม่');
+    }
+    writeDraft({ ...draft, uploaded: true });
+  },
+  finishDeskSpin(id) {
+    const draft = draftFor(id);
+    if (!draft?.uploaded) throw new Error('กรุณาส่งไฟล์สำรองขึ้นระบบก่อน');
+    persist(draft.data, true);
+    localStorage.removeItem(DRAFT_KEY);
   },
   async deskSpin({ b, bill, amount, staff, phone, name }) {
     if (sc) return rpc('spin_desk_spin', { p_token: tk(), p_branch: b, p_bill: bill, p_amount: amount, p_staff: staff, p_phone: phoneOf(phone), p_name: name || null });
+    if (deskDraft()) throw new Error('กรุณาทำรายการที่ค้างให้เสร็จก่อน');
     const d = load(), p = phoneOf(phone);
     if (!String(bill || '').trim()) throw new Error('กรอกเลขที่ใบเสร็จ');
     if (p && !/^0\d{8,9}$/.test(p)) throw new Error('เบอร์ลูกค้าไม่ถูกต้อง');
@@ -110,13 +157,13 @@ export const store = {
     const { sl, i, t, gift } = spinOut(d, b, amount);
     const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), src: 'desk', real: true, b, bill: String(bill).trim().toUpperCase().replace(/\s+/g, ''), amount, staff, acct: p, name: name || null, slot: t, qrViews: 0 };
     if (gift) r.st = 'choose'; else { r.pts = TIERS[t].pts; r.st = 'pts'; }
-    d.records.push(r); touchCustomer(d, p, name); persist(d);
+    d.records.push(r); touchCustomer(d, p, name); persistDesk(d, r.id);
     return { record: r, slots: sl, index: i };
   },
   async deskChoose({ id, item, by }) {
     if (sc) return rpc('spin_desk_choose', { p_token: tk(), p_id: id, p_item: item });
-    const d = load(), r = findRec(d, id); localChoose(d, r, item, 'done');
-    if (r.st === 'done') Object.assign(r, { givenAt: Date.now(), givenBy: by }); persist(d); return r;
+    const d = draftFor(id)?.data || load(), r = findRec(d, id); localChoose(d, r, item, 'done');
+    if (r.st === 'done') Object.assign(r, { givenAt: Date.now(), givenBy: by }); persistDesk(d, id); return r;
   },
   /* → { url, pts, views, record } */
   /* card: undefined = the branch's own card if it has one, else the main OA's; 'main' / 'branch' = the customer's choice */
@@ -129,12 +176,13 @@ export const store = {
         throw new Error('ยังเลือก LINE หลักไม่ได้ ให้ผู้ดูแลรัน SQL 20261220000000_points_card_choice.sql ใน Supabase ก่อน');
       });
     }
-    const d = load(), r = findRec(d, id);
+    const draft = draftFor(id), d = draft?.data || load(), r = findRec(d, id);
     if (r.st !== 'pts' || !r.pts) throw new Error('รายการนี้ให้แต้มไปแล้ว หรือไม่ใช่รางวัลแต้ม');
     const mine = d.line?.[r.b]?.q?.[r.pts - 1];
     if (card === 'branch' && !mine) throw new Error(`สาขานี้ยังไม่ได้ตั้ง QR ${r.pts} แต้มของ LINE สาขา ใช้ LINE หลักแทน`);
     const own = card === 'main' ? null : mine, url = own || LOCAL_QR[r.pts]; if (!url) throw new Error(`ยังไม่ได้ตั้งค่า QR สำหรับ ${r.pts} แต้ม`);
-    r.qrViews = (r.qrViews || 0) + 1; r.qrAt = Date.now(); persist(d);
+    r.qrViews = (r.qrViews || 0) + 1; r.qrAt = Date.now();
+    if (draft) persistDesk(d, id); else persist(d);
     return { url, oa: own ? d.line[r.b].oa : null, pts: r.pts, views: r.qrViews, record: r };
   },
   /* per-branch LINE OA: { branch: { oa, cards, q? } } (q = the 4 point links, managers only). Empty before the SQL is run. */
@@ -152,13 +200,13 @@ export const store = {
   },
   async pointsDone(id, by) {
     if (sc) return rpc('spin_points_done', { p_token: tk(), p_id: id });
-    const d = load(), r = findRec(d, id); if (r.st !== 'pts') throw new Error('รายการนี้ให้แต้มไปแล้ว');
-    Object.assign(r, { st: 'pts-ok', okAt: Date.now(), okBy: by }); persist(d); return r;
+    const d = draftFor(id)?.data || load(), r = findRec(d, id); if (r.st !== 'pts') throw new Error('รายการนี้ให้แต้มไปแล้ว');
+    Object.assign(r, { st: 'pts-ok', okAt: Date.now(), okBy: by }); persistDesk(d, id); return r;
   },
   async give(id, by) {
     if (sc) return rpc('spin_give', { p_token: tk(), p_id: id });
     const d = load(), r = findRec(d, id); if (r.st !== 'won') throw new Error('รายการนี้มอบของไปแล้ว');
-    Object.assign(r, { st: 'done', givenAt: Date.now(), givenBy: by }); persist(d); return r;
+    Object.assign(r, { st: 'done', givenAt: Date.now(), givenBy: by }); persistDesk(d, id); return r;
   },
 
   /* ---------- managers ---------- */
