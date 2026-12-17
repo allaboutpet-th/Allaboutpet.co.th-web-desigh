@@ -57,6 +57,9 @@ export const canStore = () => { try { localStorage.setItem(KEY + '?', '1'); loca
 
 /* accepts our own backup, or a V6 file (version 1, eventDate, records with other fields): V6 brings branches and settings only */
 export function fromFile(o) {
+  if (o?.mode === 'test' || o?.report?.mode === 'test' || (Array.isArray(o?.records) && o.records.some(r => r?.src === 'test'))) {
+    throw new Error('ใช้ไฟล์ทดลองแทนข้อมูลวงล้อจริงไม่ได้');
+  }
   if (!o || typeof o !== 'object' || !o.branches || typeof o.branches !== 'object') throw new Error('ไฟล์นี้ไม่ใช่ข้อมูลวงล้อ 12.12');
   const branches = {};
   for (const [k, b] of Object.entries(o.branches)) {
