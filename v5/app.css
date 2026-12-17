@@ -2269,6 +2269,7 @@ svg.sw text{text-anchor:middle;dominant-baseline:middle}
 .spd__ch button[aria-pressed="true"]{background:#F1CD7E;box-shadow:4px 4px 0 #000}
 .spd__cf{display:flex;gap:10px;align-items:center}
 .spd__cf .spd__go{max-width:none;flex:1;box-shadow:5px 5px 0 #F1CD7E,5px 5px 0 2px #000}
+.spd__bk .spd__card{width:min(100%,480px)}.spd__bkp{margin:0 0 16px;font-size:16px;line-height:1.5}.spd__bk .spd__go{font-size:20px;min-height:64px}
 body.spd-big{overflow:hidden}
 .spd__stage.big{position:fixed;inset:0;z-index:300;box-shadow:none;border:0;align-content:center;gap:clamp(8px,1.6vh,18px);padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px));background:radial-gradient(60% 55% at 50% 55%,#fff 0,#F1EBFF 45%,#DCCFFF 100%)}
 .spd__stage.big .spd__seg{display:none}
