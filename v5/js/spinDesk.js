@@ -38,7 +38,53 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   const form = { bill: '', amount: '', staff: who || store.session()?.name || '', phone: '', name: '' };
   const S = () => store.session();
   const mgr = () => canEdit && (!store.cloud || S()?.role === 'manager');
+  let sharedEnabled = null, sharedState = null, sharedKey = '', sharedError = '';
+  let sharedRequest = null;
   const B = () => db.branches[br];
+  const tracksStock = branch => spinOffline && sharedEnabled === true && branch === 'fashion';
+
+  async function sharedCall(record) {
+    const response = await fetch('/api/spin-shared', {
+      method: record ? 'POST' : 'GET', cache: 'no-store',
+      headers: { ...(sharedKey && { Authorization: 'Bearer ' + sharedKey }),
+        ...(record && { 'Content-Type': 'application/json' }) },
+      ...(record && { body: JSON.stringify({ record }) }),
+      signal: AbortSignal.timeout(22000)
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) {
+      if (result?.enabled) sharedEnabled = true;
+      throw Object.assign(new Error(result?.error || 'โหลดข้อมูลกลางไม่ได้'), {
+        status: response.status, code: result?.code, items: result?.items
+      });
+    }
+    return result;
+  }
+
+  async function syncShared() {
+    if (!spinOffline) return;
+    if (!sharedRequest) sharedRequest = (async () => {
+      try {
+        const result = await sharedCall();
+        sharedEnabled = result.enabled === true;
+        sharedState = sharedEnabled ? result : null;
+        sharedError = sharedState?.archiveAvailable === false ? 'กำลังแสดงประวัติสำรองที่อ่านได้ล่าสุด' : '';
+      } catch (error) {
+        if (error.status === 401) { sharedKey = ''; sharedState = null; }
+        sharedError = error.message;
+      }
+    })().finally(() => { sharedRequest = null; });
+    return sharedRequest;
+  }
+
+  function mergedHistory() {
+    const rows = new Map((sharedState?.records || []).map(record => [record.id, record]));
+    for (const record of officialRecords()) {
+      const central = rows.get(record.id);
+      rows.set(record.id, central ? { ...record, ...central } : record);
+    }
+    return [...rows.values()];
+  }
   const oaOf = b => line[b]?.oa || null;
   /* a branch with its own OA and point cards (จุฬา): the customer picks the main OA's card or the branch's */
   const two = b => !!(line[b]?.oa && line[b]?.cards > 0);
@@ -56,6 +102,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (!br) { try { br = localStorage.getItem(BK); } catch {} }
     if (own && db.branches[own]) br = own;
     const staged = store.pendingDeskSpin();
+    if (sharedState?.items && db.branches.fashion) db.branches.fashion.items = sharedState.items;
     if (staged) br = staged.record.b;
     if (!db.branches[br]) br = ids(db).includes('ekkamai') ? 'ekkamai' : ids(db)[0];
     paint();
@@ -106,6 +153,11 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       ${store.cloud || canStore() ? '' : '<p class="spd__warn">เบราว์เซอร์นี้บันทึกข้อมูลไม่ได้ (โหมดส่วนตัว?) ห้ามใช้บันทึกสิทธิ์จริง</p>'}
       ${pend ? `<div class="spd__ask hot" role="alert"><p><b>มีรางวัลรอลูกค้าเลือก</b> รายการ ${esc(pend.bill)} · ${TIERS[pend.slot].th}</p><button type="button" class="abtn y" data-act="choose">เลือกรางวัล</button></div>` : ''}
       ${staged?.st === 'pts' ? `<div class="spd__ask hot" role="alert"><p><b>หมุนแล้ว รอสแกน QR</b> รายการ ${esc(staged.bill)}</p><button type="button" class="abtn y" data-act="resumePoints">ไปที่ QR ของรายการนี้</button></div>` : ''}
+      ${spinOffline && (sharedEnabled || sharedError) ? `<div class="spd__ask" aria-live="polite">
+        <p><b>${sharedState ? 'ประวัติกลาง · สต็อกกลางแฟชั่นไอส์แลนด์' : 'ข้อมูลกลางวงล้อ'}</b> ${esc(sharedError)}</p>
+        ${sharedState ? '<button type="button" class="abtn" data-act="sharedRefresh">อัปเดตข้อมูลกลาง</button><button type="button" class="abtn" data-act="sharedLock">เปลี่ยนรหัสข้อมูลกลาง</button>'
+          : sharedEnabled ? '<form id="spdShared"><label>รหัสข้อมูลกลาง <input type="password" name="key" required autocomplete="off"></label> <button class="abtn y">ปลดล็อก</button></form>'
+            : '<button type="button" class="abtn" data-act="sharedRefresh">ลองเชื่อมใหม่</button>'}</div>` : ''}
       <div class="kpis k6 spd__k">
         <div class="kpi big"><span>หมุนจริงวันนี้ · ${esc(B().name)}</span><b class="disp">${fmt(spunToday)}</b></div>
         <div class="kpi"><span>ของรางวัลเหลือ · ${esc(B().name)}</span><b class="disp">${fmt(giftsLeft(db, br))}</b></div>
@@ -160,7 +212,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
         ${c.open ? `<i class="spd__tag">ค้าง ${c.open}</i>` : '<i class="spd__tag ok">ครบ</i>'}</button>
         ${openCust === c.phone ? `<ol class="spc__recs">${c.recs.slice().sort((a, b) => b.at - a.at).map(r => `<li><span>${tm(r.at)}</span><span>${esc(db.branches[r.b]?.name || r.b)}</span><span>${r.src === 'web' ? 'ออนไลน์' : 'หน้าร้าน'} · ${esc(r.bill)}</span><b>${esc(resultOf(r))}</b><i class="spd__tag${['pts-ok', 'done'].includes(r.st) ? ' ok' : ''}">${ST[r.st] || r.st}</i></li>`).join('')}</ol>` : ''}</li>`).join('')}</ul>` : `<p class="empty">${q ? 'ไม่พบลูกค้าที่ค้นหา' : 'ยังไม่มีลูกค้า ใส่เบอร์ตอนรับสิทธิ์เพื่อเก็บประวัติ'}</p>`)
       + (anon ? `<p class="spd__hint">มีอีก ${fmt(anon)} สิทธิ์ที่ไม่ได้ใส่เบอร์ลูกค้า (ดูในประวัติ)</p>` : ''); };
-  const paneS = () => { const ed = mgr(); return `<ul class="spd__stock">${items(db, br).map(x => { const T = TIERS[x.tier]; return `<li class="${x.active === false ? 'off' : ''}"><span class="spd__gi" style="--c:${tint(T)}">${esc(x.emoji)}</span><div><b>${esc(x.name)}</b><small>${ed ? '' : T.th + ' · '}ตั้งต้น ${fmt(x.original)}</small></div>
+  const paneS = () => { const ed = mgr() && !tracksStock(br); return `<ul class="spd__stock">${items(db, br).map(x => { const T = TIERS[x.tier]; return `<li class="${x.active === false ? 'off' : ''}"><span class="spd__gi" style="--c:${tint(T)}">${esc(x.emoji)}</span><div><b>${esc(x.name)}</b><small>${ed ? '' : T.th + ' · '}ตั้งต้น ${fmt(x.original)}</small></div>
       ${ed ? `<label class="spd__tier" style="--c:${tint(T)}"><span class="sr">ระดับ ${esc(x.name)}</span><select data-tier="${esc(x.id)}">${giftTiers().map(t => `<option value="${t}"${t === x.tier ? ' selected' : ''}>${TIERS[t].th}</option>`).join('')}</select></label><input type="number" min="0" max="99999" step="1" value="${x.remaining}" data-q="${esc(x.id)}" aria-label="คงเหลือ ${esc(x.name)}"><button type="button" class="spd__mini" data-hide="${esc(x.id)}">ซ่อน</button>` : `<b class="disp spd__n">${fmt(x.remaining)}</b>`}</li>`; }).join('')}</ul>
     ${ed ? `<div class="spd__row"><button type="button" class="abtn y" data-act="saveStock">บันทึกจำนวนและระดับ</button></div>
     <details class="spd__add"><summary>เพิ่มของรางวัลให้สาขา${esc(B().name)}</summary><div class="spd__addg">
@@ -219,7 +271,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       if (a === 'fit') { const w = b().w, t = sum(w); if (!(t > 0)) b().w = equalW(br); else { const ks = oddsKeys(br); ks.forEach(k => w[k] = r1((+w[k] || 0) * 100 / t)); const big = ks.reduce((m, k) => (+w[k] > +w[m] ? k : m), ks[0]); w[big] = r1(w[big] + 100 - sum(w)); } }
       paint(); });
   }
-  const paneL = () => { const l = officialRecords().filter(hit).filter(r => lf === 'all' || (lf === 'pts' ? r.pts : lf === 'gift' ? !r.pts : lf === 'web' ? r.src === 'web' : ['choose', 'won', 'pts'].includes(r.st))).slice().sort((a, b) => b.at - a.at);
+  const paneL = () => { const l = mergedHistory().filter(hit).filter(r => lf === 'all' || (lf === 'pts' ? r.pts : lf === 'gift' ? !r.pts : lf === 'web' ? r.src === 'web' : ['choose', 'won', 'pts'].includes(r.st))).slice().sort((a, b) => b.at - a.at);
     return l.length ? `<div class="spd__tbl"><table><thead><tr><th>เวลา</th><th>สาขา</th><th>รายการ / โค้ด</th><th>ยอด</th><th>ลูกค้า</th><th>ผล</th><th>สถานะ</th><th>พนักงาน</th></tr></thead><tbody>${l.slice(0, 300).map(r => `<tr><td>${tm(r.at)}</td><td>${esc(db.branches[r.b]?.name || r.b)}</td><td>${esc(r.bill)}</td><td>${r.amount == null ? 'ออนไลน์' : '฿' + fmt(r.amount)}</td><td>${esc(r.name || '')} ${esc(r.acct || '')}</td><td>${esc(resultOf(r))}</td><td><i class="spd__tag${['pts-ok', 'done'].includes(r.st) ? ' ok' : ''}">${ST[r.st] || r.st}</i>${r.qrViews ? ` <small>QR ${r.qrViews}×</small>` : ''}</td><td>${esc(r.okBy || r.givenBy || r.staff || '')}</td></tr>`).join('')}</tbody></table></div>${l.length > 300 ? `<p class="spd__hint">แสดง 300 จาก ${fmt(l.length)} รายการ ดาวน์โหลด Excel เพื่อดูทั้งหมด</p>` : ''}` : `<p class="empty">${q || lf !== 'all' ? 'ไม่พบรายการ' : 'ยังไม่มีการใช้สิทธิ์จริง'}</p>`; };
   const lineBox = () => { const L = line[br] || {}, q = L.q || [null, null, null, null];
     return `<section class="spd__line" aria-labelledby="spdLnH"><h3 id="spdLnH">LINE OA ของสาขา${esc(B().name)}</h3>
@@ -233,6 +285,14 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
 
   function wire() {
     const $ = s => root.querySelector(s);
+    const unlock = $('#spdShared');
+    if (unlock) unlock.onsubmit = async event => {
+      event.preventDefault();
+      sharedKey = new FormData(unlock).get('key').trim();
+      unlock.querySelector('input').value = '';
+      await syncShared();
+      await refresh();
+    };
     root.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (busy || pendingRec() || store.pendingDeskSpin()) return; br = b.dataset.b; try { localStorage.setItem(BK, br); } catch {} sfx('tap'); paint(); });
     root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (busy) return; real = b.dataset.mode === '1'; sfx('toggle'); paint(); });
     root.querySelectorAll('[data-pane]').forEach(b => b.onclick = () => { pane = b.dataset.pane; q = ''; paint(); });
@@ -247,7 +307,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     root.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => openQr(b.dataset.qr, b.dataset.card));
     root.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => ptsDone(b.dataset.ok));
     root.querySelectorAll('[data-give]').forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await store.give(b.dataset.give, who); log('spin', `มอบ ${r.itemName} ให้สมาชิก โค้ด ${r.bill}`, r.bill); sfx('bell'); toast(`มอบ ${r.itemName} แล้ว`); } catch (e) { fail(e); } refresh(); });
-    root.querySelectorAll('[data-hide]').forEach(b => b.onclick = async () => { const x = B().items.find(y => y.id === b.dataset.hide); try { await store.hidePrize(br, b.dataset.hide, who); log('spin', `ซ่อนของรางวัล ${x?.name} (${B().name})`); } catch (e) { fail(e); } refresh(); });
+    root.querySelectorAll('[data-hide]').forEach(b => b.onclick = async () => { if (tracksStock(br)) return toast('รายการรางวัลอิงจากสต็อกกลาง'); const x = B().items.find(y => y.id === b.dataset.hide); try { await store.hidePrize(br, b.dataset.hide, who); log('spin', `ซ่อนของรางวัล ${x?.name} (${B().name})`); } catch (e) { fail(e); } refresh(); });
     const f = $('#spdFile'); if (f) f.onchange = async () => { const file = f.files[0]; if (!file) return; try { pendingFile = { name: file.name, d: fromFile(JSON.parse(await file.text())) }; } catch (e) { toast(e.message || 'อ่านไฟล์ไม่ได้'); } paint(); };
   }
 
@@ -256,6 +316,8 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (a === 'join') { sfx('pop'); log('spin', 'เปิด QR แอดไลน์ (ลูกค้าใหม่)'); slipPop({ mode: 'join', oa: oaOf(br) }); return; }
     if (a === 'big') { big = !big; sfx('toggle'); paint(); if (big) $('#spdGo').focus(); return; }
     if (a === 'choose') return openChoose();
+    if (a === 'sharedRefresh') { await syncShared(); return refresh(); }
+    if (a === 'sharedLock') { sharedKey = ''; sharedState = null; await syncShared(); return refresh(); }
     if (a === 'resumePoints') { pane = 'pts'; q = store.pendingDeskSpin()?.record.bill || ''; return paint(); }
     if (a === 'sync') { await refresh(); return toast('อัปเดตข้อมูลล่าสุดแล้ว'); }
     if (a === 'lock') { await store.logout(); db = null; log('spin', 'ล็อกวงล้อ'); return paint(); }
@@ -265,6 +327,9 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (a === 'restoreOk' && store.pendingDeskSpin()) return toast('กรุณาทำรายการที่ค้างให้เสร็จก่อนนำเข้า');
     if (a === 'restoreOk') { save(pendingFile.d); log('spin', `นำเข้าข้อมูลจาก ${pendingFile.name}`); pendingFile = null; rot = 0; toast('นำเข้าข้อมูลแล้ว'); return refresh(); }
     try {
+      if (tracksStock(br) && ['saveStock', 'addItem'].includes(a)) {
+        return toast('รายการและจำนวนของแฟชั่นไอส์แลนด์อิงจากสต็อกกลาง');
+      }
       if (a === 'saveStock') { const ch = []; root.querySelectorAll('[data-q]').forEach(i => { const x = B().items.find(y => y.id === i.dataset.q), v = Math.round(+i.value), t = root.querySelector(`[data-tier="${CSS.escape(i.dataset.q)}"]`)?.value;
           if (!x) return; const nv = Number.isFinite(v) && v >= 0 ? v : x.remaining, nt = t && t !== x.tier ? t : null; /* always send remaining: an older server function would read a missing one as 0 */
           if (nv !== x.remaining || nt) ch.push({ id: x.id, remaining: nv, ...(nt ? { tier: nt } : {}) }); });
@@ -312,6 +377,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     const draft = store.pendingDeskSpin();
     if (!draft || !['pts-ok', 'done'].includes(draft.record.st)) return;
     const { record, data } = draft;
+    if (record.b === 'fashion' && (sharedEnabled === null || tracksStock(record.b) && !sharedState?.canWrite)) return;
     const el = document.createElement('div'); el.className = 'spd__sheet spd__bk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'spdBkH');
     el.innerHTML = '<div class="spd__card" style="--c:#9FDFA6;--k:#14112A"><h2 id="spdBkH">บันทึกผลหมุน</h2>' +
       '<p class="spd__bkp" role="status"></p><div class="spd__cf">' +
@@ -328,7 +394,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     };
 
     function allowSave() {
-      status.textContent = 'ส่งไฟล์สำรองขึ้นระบบแล้ว';
+      status.textContent = tracksStock(record.b) ? 'อัปเดตข้อมูลกลางและส่งไฟล์สำรองแล้ว' : 'ส่งไฟล์สำรองขึ้นระบบแล้ว';
       button.textContent = 'บันทึกผลหมุนจริง';
       button.disabled = false;
       button.onclick = async () => {
@@ -346,6 +412,11 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       button.textContent = 'กำลังส่งไฟล์สำรอง…';
       status.textContent = 'รอระบบยืนยันก่อนบันทึกผลหมุนจริง';
       try {
+        if (tracksStock(record.b)) {
+          const { id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews } = record;
+          const central = await sharedCall({ id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews });
+          sharedState.items = central.items;
+        }
         const response = await fetch('/api/spin-backup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -357,7 +428,18 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
         store.markDeskBackup(record.id, data);
         allowSave();
       } catch (error) {
-        status.textContent = 'ยังส่งไฟล์สำรองไม่สำเร็จ กรุณาลองส่งอีกครั้ง';
+        if (error.code === 'sold_out' && Array.isArray(error.items)) {
+          try {
+            store.reopenSharedGift(record.id, error.items);
+            sharedState.items = error.items;
+            el.remove();
+            toast(error.message);
+            await refresh();
+            openChoose();
+            return;
+          } catch (retryError) { error = retryError; }
+        }
+        status.textContent = error.message || 'ยังส่งไฟล์สำรองไม่สำเร็จ กรุณาลองส่งอีกครั้ง';
         if (error.message === 'ยังไม่ได้ตั้งที่เก็บไฟล์สำรอง') status.textContent = error.message;
         button.textContent = 'ลองส่งอีกครั้ง';
         button.onclick = upload;
@@ -366,7 +448,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       }
     }
 
-    if (draft.uploaded) allowSave();
+    if (draft.uploaded && !tracksStock(record.b)) allowSave();
     else void upload();
   }
   const bkT = spinOffline ? setInterval(backupPop, 350) : 0;
@@ -400,7 +482,18 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     const bad = form.amount === '' || !Number.isFinite(amt) ? 'กรอกยอดซื้อ' : amt < db.threshold ? `ยอดซื้อ ฿${fmt(amt)} ยังไม่ถึงขั้นต่ำ ฿${fmt(db.threshold)}` : !form.staff.trim() ? 'กรอกชื่อพนักงาน' : '';
     if (bad) { err.textContent = bad; sfx('error'); if (big) toast(bad); return; }
     busy = true; lockUI(true); res.className = 'spd__res'; res.textContent = 'กำลังตรวจสิทธิ์…';
-    let out; try { out = await store.deskSpin({ b: br, bill, amount: amt, staff: form.staff.trim(), phone: form.phone, name: form.name.trim() }); }
+    let out;
+    try {
+      if (spinOffline && br === 'fashion') {
+        await syncShared();
+        if (tracksStock(br) && sharedState?.canWrite === false) throw new Error('รหัสนี้เปิดดูประวัติได้อย่างเดียว');
+        if (sharedEnabled === null || tracksStock(br) && !sharedState?.canWrite) {
+          throw new Error('กรุณาเชื่อมข้อมูลกลางก่อนหมุนจริง');
+        }
+      }
+      out = await store.deskSpin({ b: br, bill, amount: amt, staff: form.staff.trim(), phone: form.phone, name: form.name.trim(),
+        sharedItems: tracksStock(br) ? sharedState.items : null });
+    }
     catch (e) { busy = false; lockUI(false); res.textContent = ''; err.textContent = e.message; sfx('error'); if (big) toast(e.message); if (e.auth) { db = null; paint(); } return; }
     const { record: r, slots: sl, index: i } = out, T = TIERS[sl[i]];
     if (sl.join() !== slots(db, br).join()) { root.querySelector('#spdW').innerHTML = wheelSVG(sl, { id: 'spdRot' }); root.querySelector('#spdRot').style.transform = `rotate(${rot}deg)`; }
@@ -432,19 +525,23 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     done.onclick = async () => { if (!choice) return;
       if (demo) { const x = list.find(y => y.id === choice); close(); return winPop({ kicker: 'ทดลอง · ไม่ตัดสต็อก', title: x.name, item: x, color: tint(T) }); }
       done.disabled = true; let rec;
-      try { rec = await store.deskChoose({ id: r.id, item: choice, by: who }); }
+      try {
+        if (tracksStock(r.b) && !sharedState?.canWrite) throw new Error('กรุณาปลดล็อกข้อมูลกลางก่อน');
+        rec = await store.deskChoose({ id: r.id, item: choice, by: who,
+          sharedItems: tracksStock(r.b) ? sharedState.items : null });
+      }
       catch (e) { toast(e.message); sfx('error'); close(); await refresh(); return openChoose(); }
       close(); await refresh();
       if (rec.pts) { log('spin', `ของหมด เปลี่ยนเป็น +1 แต้ม รายการ ${rec.bill}`, rec.bill);
         return winPop({ kicker: `รายการ ${rec.bill}`, title: 'ได้แต้มสะสม!', pts: 1, color: TIERS.p1.c, sub: 'ของกลุ่มนี้หมด เปลี่ยนเป็น 1 แต้ม', actions: qrActs(rec) }); }
       const x = db.branches[rec.b]?.items.find(y => y.id === rec.item) || { id: rec.item, emoji: rec.emoji };
       log('spin', `ลูกค้าเลือก ${rec.itemName} รายการ ${rec.bill}`, rec.bill); sfx('bell');
-      winPop({ kicker: `รายการ ${rec.bill}`, title: rec.itemName, item: x, color: tint(T), sub: spinOffline ? 'ปิดหน้านี้เพื่อส่งไฟล์สำรองและบันทึกผลหมุน' : 'ตัดสต็อกแล้ว มอบของให้ลูกค้าได้เลย' }); };
+      winPop({ kicker: `รายการ ${rec.bill}`, title: rec.itemName, item: x, color: tint(T), sub: spinOffline ? 'ปิดหน้านี้เพื่อบันทึกผล ให้มอบของหลังหน้าจอยืนยันแล้ว' : 'ตัดสต็อกแล้ว มอบของให้ลูกค้าได้เลย' }); };
     el.querySelector('[data-pick]')?.focus();
   }
 
   function exportX() {
-    const rs = officialRecords().sort((a, b) => a.at - b.at), cs = customers({ ...db, records: rs });
+    const rs = mergedHistory().sort((a, b) => a.at - b.at), cs = customers({ ...db, records: rs });
     download(xlsx([
       { name: 'ประวัติ', title: `12.12 SPIN & WIN · ประวัติการใช้สิทธิ์ (${rs.length})`, cols: [18, 16, 18, 12, 14, 16, 26, 16, 8, 16], head: ['เวลา', 'สาขา', 'รายการ/โค้ด', 'ยอดซื้อ', 'เบอร์', 'ชื่อ', 'ผล', 'สถานะ', 'เปิด QR', 'พนักงาน'],
         rows: rs.map(r => [{ v: r.at, f: 'date' }, db.branches[r.b]?.name || r.b, r.bill, r.amount == null ? 'ออนไลน์' : { v: +r.amount, f: 'money' }, r.acct || '', r.name || '', resultOf(r), ST[r.st] || r.st, { v: r.qrViews || 0, f: 'int' }, r.staff || '']) },
@@ -461,7 +558,19 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   /* Supabase: other counters and the website change data too, so pull every 20 s while nobody is mid-action */
   if (store.cloud) poll = setInterval(() => { const a = document.activeElement;
     if (!busy && db && S() && document.visibilityState === 'visible' && !document.querySelector('.spd__sheet,.spq,.spw') && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && root.contains(a))) refresh(); }, 20000);
+  const sharedPoll = spinOffline ? setInterval(async () => {
+    const active = document.activeElement;
+    if (!alive || busy || document.visibilityState !== 'visible' || document.querySelector('.spd__sheet,.spq,.spw') ||
+      (active && /INPUT|SELECT|TEXTAREA/.test(active.tagName) && root.contains(active))) return;
+    await syncShared();
+    if (alive && !busy && !document.querySelector('.spd__sheet,.spq,.spw')) await refresh();
+  }, 20000) : 0;
   paint();
-  if (!store.cloud || S()) refresh().then(() => { if (db && pendingRec()) openChoose(); });
-  return () => { alive = false; clearInterval(poll); clearInterval(bkT); document.querySelector('.spd__bk')?.remove(); removeEventListener('keydown', onKey); document.body.classList.remove('spd-big'); document.querySelectorAll('.spd__sheet,.spq').forEach(x => x.remove()); };
+  if (!store.cloud || S()) {
+    refresh().then(async () => {
+      if (spinOffline) { await syncShared(); if (alive && !busy) await refresh(); }
+      if (alive && db && pendingRec() && (!tracksStock(br) || sharedState?.canWrite)) openChoose();
+    });
+  }
+  return () => { alive = false; sharedKey = ''; clearInterval(sharedPoll); clearInterval(poll); clearInterval(bkT); document.querySelector('.spd__bk')?.remove(); removeEventListener('keydown', onKey); document.body.classList.remove('spd-big'); document.querySelectorAll('.spd__sheet,.spq').forEach(x => x.remove()); };
 }
