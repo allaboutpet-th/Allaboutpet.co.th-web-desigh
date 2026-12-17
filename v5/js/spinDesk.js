@@ -295,7 +295,15 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   /* emergency mode (Supabase down, data only on this device): after every change, once no other pop-up is open,
      a pop-up with one button saves a backup file. It can't be closed any other way, so nothing is lost if the device fails. */
   let needBk = false, bkT = 0;
-  const backupName = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `AAP_12-12_Spin_${dayKey(Date.now())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.json`; };
+  const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const safe = v => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+  const staffNow = () => form.staff.trim() || [...(db?.records || [])].reverse().find(x => x.staff)?.staff || '';
+  // e.g. วงล้อ_เอกมัย_17ธ.ค._14.30น_สมชาย.json : branch, date and time, who saved it
+  const backupName = () => { const d = new Date(), z = n => String(n).padStart(2, '0');
+    return ['วงล้อ', safe(db?.branches?.[br]?.name || br), `${d.getDate()}${TH_M[d.getMonth()]}`, `${z(d.getHours())}.${z(d.getMinutes())}น`, safe(staffNow())].filter(Boolean).join('_') + '.json'; };
+  /* also send the file to the shop's private backup store (api/spin-backup.js); the download alone is enough if that fails */
+  const upload = () => fetch('/api/spin-backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ branch: br, staff: staffNow(), data: db }) })
+    .then(r => r.ok ? 'ok' : r.status === 503 ? 'off' : 'fail', () => 'fail');
   const dirty = () => { if (spinOffline) needBk = true; };
   function backupPop() {
     if (!needBk || busy || !db || document.querySelector('.spd__sheet,.spq,.spw')) return;
@@ -306,10 +314,14 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       <div class="spd__cf"><button type="button" class="spd__go" data-bk>บันทึกไฟล์สำรอง</button></div></div>`;
     document.body.append(el); sfx('pop');
     const b = el.querySelector('[data-bk]'); b.focus();
-    b.onclick = () => { b.disabled = true;
+    b.onclick = async () => { b.disabled = true;
       try { download(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), backupName()); log('spin', 'สำรอง JSON (อัตโนมัติ)'); }
       catch { b.disabled = false; return toast('บันทึกไฟล์ไม่ได้ ลองกดอีกครั้ง'); }
-      b.textContent = '✓ บันทึกแล้ว'; sfx('bell'); setTimeout(() => { el.remove(); root.querySelector('#spdGo')?.focus(); }, 900); };
+      b.textContent = 'กำลังส่งขึ้นระบบ…';
+      const up = await upload();
+      b.textContent = up === 'ok' ? '✓ บันทึกแล้ว · ส่งขึ้นระบบแล้ว' : '✓ บันทึกในเครื่องแล้ว';
+      if (up === 'fail') el.querySelector('.spd__bkp').textContent = 'ส่งขึ้นระบบไม่ได้ตอนนี้ ไม่เป็นไร ไฟล์อยู่ในเครื่องแล้ว รอบหน้าจะส่งใหม่เอง';
+      sfx('bell'); setTimeout(() => { el.remove(); root.querySelector('#spdGo')?.focus(); }, up === 'fail' ? 2600 : 1200); };
   }
   if (spinOffline) bkT = setInterval(backupPop, 800);
 
