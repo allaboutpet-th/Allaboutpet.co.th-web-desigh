@@ -4,17 +4,14 @@
    Without Supabase (no key in spinConfig.js) packs stay in this browser's catalogue, photos as data URLs. ---------- */
 import { SUPABASE } from './spinConfig.js';
 import { cloud, rpc, token, store } from './spinStore.js';
+import { readPublic, toOrigin } from './cdn.js';
 
 export const packCloud = cloud;
 export const isManager = () => token()?.role === 'manager';
 
 export async function fetchPacks(ms = 3500) {
   if (!cloud) return [];
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-  try {
-    const r = await fetch(`${SUPABASE.url}/rest/v1/shop_pack?select=product_id,pack,color`, { headers: { apikey: SUPABASE.key }, signal: ctl.signal });
-    return r.ok ? await r.json() : [];
-  } catch { return []; } finally { clearTimeout(t); }
+  return (await readPublic('packs', 'shop_pack?select=product_id,pack,color', ms)) || [];
 }
 
 export async function managerLogin(pin) {
@@ -39,7 +36,7 @@ export async function upload(id, dataURL) {
 export async function savePack(id, pack, color) {
   if (!token()) { const e = new Error('ใส่ PIN ผู้จัดการก่อน'); e.auth = true; throw e; }
   if (!pack) { await rpc('pack_set', { p_token: token().token, p_product: id, p_pack: null, p_color: null }); return null; }
-  const p = { ...pack };
+  const p = toOrigin({ ...pack });
   if (p.photo?.startsWith('data:')) p.photo = await upload(id, p.photo);
   const r = await rpc('pack_set', { p_token: token().token, p_product: id, p_pack: p, p_color: /^#[0-9a-f]{6}$/i.test(color || '') ? color : null });
   return { pack: r.pack, color: r.color };

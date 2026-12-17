@@ -3,9 +3,9 @@
    → hero_set). Otherwise kept in this browser (localStorage 'aap-hero'). Pictures go to the "pack-photos" bucket under
    hero-bg/… (backdrops) and hero-mascot/… (the mascot), using the same upload tickets as the pack photos.
    cfg = { items: [{ id, color?, title?, bg? }], stickers, burst, burstSub, ring, mascot, mascotSide } */
-import { SUPABASE } from './spinConfig.js';
 import { cloud, rpc, token } from './spinStore.js';
 import { upload } from './packStore.js';
+import { readPublic, toOrigin } from './cdn.js';
 import { setHero } from './data.js';
 
 export const HERO_DEFAULT = {
@@ -28,17 +28,14 @@ export function applyHero(c = heroCfg()) {
 
 export async function fetchHero(ms = 3500) {
   if (cloud) {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-    try {
-      const r = await fetch(`${SUPABASE.url}/rest/v1/shop_hero?select=cfg&id=eq.1`, { headers: { apikey: SUPABASE.key }, signal: ctl.signal });
-      if (r.ok) { const rows = await r.json(); CLOUD = rows[0]?.cfg || null; READY = true; }
-    } catch {} finally { clearTimeout(t); }
+    const rows = await readPublic('hero', 'shop_hero?select=cfg&id=eq.1', ms);
+    if (Array.isArray(rows)) { CLOUD = rows[0]?.cfg || null; READY = true; }
   }
   applyHero();
 }
 
 export async function saveHero(c) {
-  const cfg = JSON.parse(JSON.stringify(c));
+  const cfg = toOrigin(c);
   if (heroCloud()) {
     if (!token()) { const e = new Error('ใส่ PIN ผู้จัดการก่อน'); e.auth = true; throw e; }
     for (const it of cfg.items) if (it.bg?.startsWith('data:')) it.bg = await upload('hero-bg', it.bg);

@@ -3,9 +3,9 @@
    write = manager PIN → events_set). Otherwise kept in this browser (localStorage 'aap-events').
    Pictures go to the "pack-photos" bucket under events/… with the same upload tickets as the pack photos.
    event = { id, title, place, date 'YYYY-MM-DD', text, shape 'portrait'|'square'|'round'|'wide', color, photo, more[] } */
-import { SUPABASE } from './spinConfig.js';
 import { cloud, rpc, token } from './spinStore.js';
 import { upload } from './packStore.js';
+import { readPublic, toOrigin } from './cdn.js';
 
 export const EV_MAX = 40, EV_MORE = 8;
 export const SHAPES = [['portrait', 'แนวตั้ง', 3 / 4], ['square', 'สี่เหลี่ยม', 1], ['round', 'วงกลม', 1], ['wide', 'แนวนอน', 16 / 9]];
@@ -29,15 +29,12 @@ export const savedEvents = () => (evCloud() ? CLOUD : local()) || null;
 
 export async function fetchEvents(ms = 3500) {
   if (!cloud) return;
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-  try {
-    const r = await fetch(`${SUPABASE.url}/rest/v1/shop_events?select=items&id=eq.1`, { headers: { apikey: SUPABASE.key }, signal: ctl.signal });
-    if (r.ok) { const rows = await r.json(); CLOUD = rows[0]?.items || null; READY = true; }
-  } catch {} finally { clearTimeout(t); }
+  const rows = await readPublic('events', 'shop_events?select=items&id=eq.1', ms);
+  if (Array.isArray(rows)) { CLOUD = rows[0]?.items || null; READY = true; }
 }
 
 export async function saveEvents(list) {
-  const items = JSON.parse(JSON.stringify(list)).map(({ sample, ...e }) => e);
+  const items = toOrigin(list).map(({ sample, ...e }) => e);
   if (evCloud()) {
     if (!token()) { const e = new Error('ใส่ PIN ผู้จัดการก่อน'); e.auth = true; throw e; }
     for (const e of items) {
