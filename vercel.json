@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "functions": { "api/spin-backup.js": { "maxDuration": 45 } },
   "installCommand": "echo skip install",
   "buildCommand": "rm -rf dist && mkdir dist && cp -r v5/index.html v5/guide.html v5/restock.html v5/restock-guide.pdf v5/pack-lab.html v5/app.css v5/js v5/img v5/wheel dist/",
   "outputDirectory": "dist",

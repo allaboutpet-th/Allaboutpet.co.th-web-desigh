@@ -5,6 +5,7 @@
    Real files live under spin/, test files under spin-test/. Body: { branch, staff, recordId, mode, data }. */
 import { createHash, randomBytes } from 'node:crypto';
 import { backupJson } from '../v5/js/spinBackupFormat.js';
+import { reportSettings, saveDriveReport } from '../lib/spinDriveReport.js';
 
 const env = k => process.env[k] || '';
 const MAX = 2_000_000; // bytes of JSON
@@ -46,6 +47,17 @@ export default async function handler(req, res) {
       Object.keys(d.branches).length !== 1)) {
     return send(res, 400, { error: 'ไฟล์ทดลองต้องมีเฉพาะสต็อกสำเนาและรายการทดลอง' });
   }
+  const drive = record ? reportSettings(branch, req.headers.authorization) : null;
+  if (drive?.error) return send(res, drive.status, { error: drive.error });
+  const finish = async (path) => {
+    if (!drive) return send(res, 200, { ok: true, path });
+    try {
+      const reportUrl = await saveDriveReport(drive, record, test);
+      return send(res, 200, { ok: true, path, reportUrl });
+    } catch {
+      return send(res, 502, { error: 'ยังไม่ได้รับการยืนยันจาก Google Drive กรุณาลองส่งรายการเดิมอีกครั้ง' });
+    }
+  };
   const legacy = JSON.stringify(d, null, 1);
   const json = backupJson(d, record, test);
   if (Buffer.byteLength(json) > MAX) return send(res, 400, { error: 'ไฟล์ใหญ่เกิน' });
@@ -65,10 +77,10 @@ export default async function handler(req, res) {
       const blobSha = value => createHash('sha1').update(`blob ${Buffer.byteLength(value)}\0`).update(value).digest('hex');
       if (existing.ok) {
         const { sha } = await existing.json();
-        if (sha === blobSha(json) || (!test && sha === blobSha(legacy))) return send(res, 200, { ok: true, path });
+        if (sha === blobSha(json) || (!test && sha === blobSha(legacy))) return finish(path);
       }
     }
   } catch { return send(res, 502, { error: 'ส่งขึ้นระบบไม่ได้' }); }
   if (!r.ok) { console.error('spin-backup github', r.status, (await r.text().catch(() => '')).slice(0, 200)); return send(res, 502, { error: 'ส่งขึ้นระบบไม่ได้' }); }
-  return send(res, 200, { ok: true, path });
+  return finish(path);
 }

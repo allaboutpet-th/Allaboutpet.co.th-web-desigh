@@ -392,20 +392,21 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       onError: fail, onClose: () => refresh() });
   }
   /* Emergency mode: keep the spin recoverable on this device while the QR is
-     open. GitHub must confirm the backup before the final save is enabled. */
+     open. The backup API must confirm every configured destination before final save. */
   const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   const safe = v => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
 
   async function uploadBackup(data, record, test = false) {
     const response = await fetch('/api/spin-backup', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json',
+        ...(record.b === 'fashion' && sharedKey && { Authorization: 'Bearer ' + sharedKey }) },
       body: JSON.stringify({ branch: record.b, staff: record.staff, recordId: record.id,
         ...(test && { mode: 'test' }), data }),
-      signal: AbortSignal.timeout(22000)
+      signal: AbortSignal.timeout(36000)
     });
     const result = await response.json().catch(() => null);
     if (!response.ok || !result?.ok || !result.path) throw new Error(result?.error || 'ส่งไฟล์สำรองไม่สำเร็จ');
-    return result.path;
+    return result;
   }
 
   function finishTrial(data, record, prize) {
@@ -432,9 +433,14 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       button.textContent = 'กำลังส่งไฟล์ทดลอง…';
       status.textContent = outcome;
       try {
-        const path = await uploadBackup(data, record, true);
-        status.textContent = outcome + ' · ส่งไฟล์ขึ้น GitHub แล้ว';
-        if (/^spin-test\/\d{4}-\d{2}-\d{2}\/[a-z0-9-]+\/[a-z0-9-]+\.json$/.test(path)) {
+        const { path, reportUrl } = await uploadBackup(data, record, true);
+        status.textContent = outcome + (reportUrl ? ' · บันทึก Excel ลง Google Drive แล้ว' : ' · ส่งไฟล์ขึ้น GitHub แล้ว');
+        if (reportUrl && /^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view$/.test(reportUrl)) {
+          file.href = reportUrl;
+          file.textContent = 'ดู Excel ใน Google Drive';
+          file.hidden = false;
+          file.style.removeProperty('display');
+        } else if (/^spin-test\/\d{4}-\d{2}-\d{2}\/[a-z0-9-]+\/[a-z0-9-]+\.json$/.test(path)) {
           file.href = 'https://github.com/kn24482438-gif/aap-spin-backups/blob/main/' + path;
           file.hidden = false;
           file.style.removeProperty('display');
@@ -477,8 +483,9 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       download(new Blob([backupJson(data, record)], { type: 'application/json' }), name);
     };
 
-    function allowSave() {
-      status.textContent = tracksStock(record.b) ? 'อัปเดตข้อมูลกลางและส่งไฟล์สำรองแล้ว' : 'ส่งไฟล์สำรองขึ้นระบบแล้ว';
+    function allowSave(reportUrl) {
+      status.textContent = reportUrl ? 'บันทึก Excel ลง Google Drive แล้ว' :
+        tracksStock(record.b) ? 'อัปเดตข้อมูลกลางและส่งไฟล์สำรองแล้ว' : 'ส่งไฟล์สำรองขึ้นระบบแล้ว';
       button.textContent = 'บันทึกผลหมุนจริง';
       button.disabled = false;
       button.onclick = async () => {
@@ -502,9 +509,9 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
           const central = await sharedCall({ id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews });
           sharedState.items = central.items;
         }
-        await uploadBackup(data, record);
+        const backup = await uploadBackup(data, record);
         store.markDeskBackup(record.id, data);
-        allowSave();
+        allowSave(backup.reportUrl);
       } catch (error) {
         if (error.code === 'sold_out' && Array.isArray(error.items)) {
           try {
@@ -526,7 +533,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       }
     }
 
-    if (draft.uploaded && !tracksStock(record.b)) allowSave();
+    if (draft.uploaded && record.b !== 'fashion') allowSave();
     else void upload();
   }
   const bkT = spinOffline ? setInterval(backupPop, 350) : 0;
