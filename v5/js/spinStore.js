@@ -1,7 +1,7 @@
 /* ---------- 12.12 data layer. One set of async calls for the customer page and the staff desk.
    cloud: Supabase RPCs from supabase/migrations/…_spin1212.sql (random pick, one spin per phone, stock and QR on the server)
    local: this browser's localStorage, same rules, same record shape. Picked by spinConfig.js (empty key = local). ---------- */
-import { SUPABASE, LOCAL_QR, SPIN_OFFLINE } from './spinConfig.js';
+import { SUPABASE, LOCAL_QR, LOCAL_CHULA_LINE, SPIN_OFFLINE } from './spinConfig.js';
 import { kget, kset, kdel, remembered } from './keep.js';
 import { TIERS, KEY, load, save, slots, inStock, draw, usedBill, webCode } from './spin.js';
 
@@ -45,34 +45,87 @@ function localChoose(d, r, item, stAfter) {
   return r;
 }
 const spinOut = (d, b, amount) => { const sl = slots(d, b), i = draw(d, b, amount), t = sl[i]; return { sl, i, t, gift: !!TIERS[t].gift }; };
-const persist = (d, finishingDraft = false) => { if (!finishingDraft && deskDraft()) throw new Error('กรุณาทำรายการที่ค้างให้เสร็จก่อน'); if (!save(d)) throw new Error('บันทึกไม่สำเร็จ พื้นที่ในเบราว์เซอร์อาจเต็ม'); };
+const persist = d => { if (!save(d)) throw new Error('บันทึกไม่สำเร็จ พื้นที่ในเบราว์เซอร์อาจเต็ม'); };
 
-/* An emergency spin is recoverable after a reload, but becomes part of the
-   official local history only after its exact snapshot reached the backup repo. */
+/* Each branch can finish its own pending spin. Keep the previous single-draft
+   format readable and merge only that spin and its reward into current data. */
 const DRAFT_KEY = KEY + '-desk-draft';
 
-function deskDraft() {
-  return spinOffline ? JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null') : null;
+function deskDrafts() {
+  if (!spinOffline) return [];
+  const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+  const drafts = Array.isArray(saved?.drafts) ? saved.drafts : saved ? [saved] : [];
+  return drafts.flatMap(draft => {
+    const record = draft?.data?.records?.find(row => row.id === draft.id);
+    return record ? [{ ...draft, record }] : [];
+  });
 }
 
-function writeDraft(draft) {
+function saveDrafts(drafts) {
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    if (!drafts.length) localStorage.removeItem(DRAFT_KEY);
+    else localStorage.setItem(DRAFT_KEY, JSON.stringify({ drafts: drafts.map(({ id, data, uploaded, prepared }) => ({ id, data, uploaded, prepared })) }));
   } catch {
     throw new Error('เก็บรายการรอดำเนินการไม่ได้ พื้นที่ในเบราว์เซอร์อาจเต็ม');
   }
 }
 
+function writeDraft(draft) {
+  const record = findRec(draft.data, draft.id);
+  const drafts = deskDrafts();
+  const current = drafts.find(other => other.record.b === record.b);
+  if (current && current.id !== draft.id) throw new Error('กรุณาทำรายการที่ค้างของสาขานี้ให้เสร็จก่อน');
+  saveDrafts([...drafts.filter(other => other.id !== draft.id), draft]);
+}
+
 function draftFor(id) {
-  const draft = deskDraft();
-  if (draft && draft.id !== id) throw new Error('กรุณาทำรายการที่ค้างให้เสร็จก่อน');
-  return draft;
+  return deskDrafts().find(draft => draft.id === id);
+}
+
+function assertBranchReady(branch) {
+  if (deskDrafts().some(draft => draft.record.b === branch)) {
+    throw new Error('กรุณาทำรายการที่ค้างของสาขานี้ให้เสร็จก่อน');
+  }
+}
+
+function applyDraft(data, draft) {
+  const record = draft.record;
+  const index = data.records.findIndex(row => row.id === record.id);
+  if (index === -1) data.records.push(record);
+  else data.records[index] = record;
+
+  if (record.st === 'done' && record.item) {
+    const items = data.branches[record.b]?.items || [];
+    const item = draft.data.branches[record.b]?.items.find(row => row.id === record.item);
+    const original = items.findIndex(row => row.id === record.item);
+    if (item && original !== -1) items[original] = { ...items[original], remaining: item.remaining };
+    else if (item) items.push(item);
+  }
+
+  const customer = record.acct && draft.data.customers?.[record.acct];
+  if (customer) {
+    data.customers ||= {};
+    const current = data.customers[record.acct];
+    if (!current) data.customers[record.acct] = customer;
+    else data.customers[record.acct] = {
+      ...current, ...customer,
+      first: Math.min(current.first ?? record.at, customer.first ?? record.at),
+      last: Math.max(current.last ?? record.at, customer.last ?? record.at),
+      name: (current.last ?? 0) > (customer.last ?? 0) ? current.name || customer.name : customer.name || current.name
+    };
+  }
+  return data;
 }
 
 function persistDesk(data, id) {
   if (!spinOffline) return persist(data);
-  draftFor(id);
   writeDraft({ id, data, uploaded: false });
+}
+
+function localLine(data, branch) {
+  const saved = data.line?.[branch];
+  if (branch !== 'chula') return saved;
+  return { oa: saved?.oa || LOCAL_CHULA_LINE.oa, q: LOCAL_CHULA_LINE.q.map((url, i) => saved?.q?.[i] || url) };
 }
 
 /* =========================================================================================================== */
@@ -125,12 +178,18 @@ export const store = {
   /* everything the desk shows: board (hidden items too) + records + customers */
   async desk() {
     if (sc) return rpc('spin_desk_state', { p_token: tk() });
-    const d = deskDraft()?.data || load(); return { ...d, customers: customersOf(d) };
+    const d = deskDrafts().reduce(applyDraft, load());
+    return { ...d, customers: customersOf(d) };
   },
-  pendingDeskSpin() {
-    const draft = deskDraft();
-    if (!draft) return null;
-    return { ...draft, record: findRec(draft.data, draft.id) };
+  pendingDeskSpins() { return deskDrafts().map(({ id, record }) => ({ id, record })); },
+  pendingDeskSpin(branch) { return deskDrafts().find(row => row.record.b === branch) || null; },
+  prepareDeskBackup(id) {
+    const draft = draftFor(id);
+    if (!draft) throw new Error('ไม่พบรายการที่รอบันทึก');
+    if (draft.prepared || draft.uploaded) return draft.data;
+    const data = applyDraft(load(), draft);
+    writeDraft({ ...draft, data, prepared: true });
+    return data;
   },
   reopenSharedGift(id, items) {
     const draft = draftFor(id);
@@ -143,7 +202,7 @@ export const store = {
     delete record.emoji;
     delete record.givenAt;
     delete record.givenBy;
-    writeDraft({ ...draft, uploaded: false });
+    writeDraft({ ...draft, uploaded: false, prepared: false });
   },
   markDeskBackup(id, data) {
     const draft = draftFor(id);
@@ -155,12 +214,12 @@ export const store = {
   finishDeskSpin(id) {
     const draft = draftFor(id);
     if (!draft?.uploaded) throw new Error('กรุณาส่งไฟล์สำรองขึ้นระบบก่อน');
-    persist(draft.data, true);
-    localStorage.removeItem(DRAFT_KEY);
+    persist(applyDraft(load(), draft));
+    saveDrafts(deskDrafts().filter(row => row.id !== id));
   },
   async deskSpin({ b, bill, amount, staff, phone, name, sharedItems }) {
     if (sc) return rpc('spin_desk_spin', { p_token: tk(), p_branch: b, p_bill: bill, p_amount: amount, p_staff: staff, p_phone: phoneOf(phone), p_name: name || null });
-    if (deskDraft()) throw new Error('กรุณาทำรายการที่ค้างให้เสร็จก่อน');
+    assertBranchReady(b);
     const d = load(), p = phoneOf(phone);
     if (b === 'fashion' && sharedItems) d.branches[b].items = structuredClone(sharedItems);
     if (!String(bill || '').trim()) throw new Error('กรอกเลขที่ใบเสร็จ');
@@ -176,7 +235,8 @@ export const store = {
   },
   async deskChoose({ id, item, by, sharedItems }) {
     if (sc) return rpc('spin_desk_choose', { p_token: tk(), p_id: id, p_item: item });
-    const d = draftFor(id)?.data || load(), r = findRec(d, id);
+    const draft = draftFor(id), d = draft?.data || load(), r = findRec(d, id);
+    if (!draft) assertBranchReady(r.b);
     if (r.b === 'fashion' && sharedItems) d.branches[r.b].items = structuredClone(sharedItems);
     localChoose(d, r, item, 'done');
     if (r.st === 'done') Object.assign(r, { givenAt: Date.now(), givenBy: by }); persistDesk(d, id); return r;
@@ -194,17 +254,24 @@ export const store = {
     }
     const draft = draftFor(id), d = draft?.data || load(), r = findRec(d, id);
     if (r.st !== 'pts' || !r.pts) throw new Error('รายการนี้ให้แต้มไปแล้ว หรือไม่ใช่รางวัลแต้ม');
-    const mine = d.line?.[r.b]?.q?.[r.pts - 1];
+    const settings = localLine(load(), r.b);
+    const mine = settings?.q?.[r.pts - 1];
     if (card === 'branch' && !mine) throw new Error(`สาขานี้ยังไม่ได้ตั้ง QR ${r.pts} แต้มของ LINE สาขา ใช้ LINE หลักแทน`);
     const own = card === 'main' ? null : mine, url = own || LOCAL_QR[r.pts]; if (!url) throw new Error(`ยังไม่ได้ตั้งค่า QR สำหรับ ${r.pts} แต้ม`);
     r.qrViews = (r.qrViews || 0) + 1; r.qrAt = Date.now();
+    r.qrOa = own ? settings.oa : null;
+    r.qrJoin = url.startsWith('https://line.me/R/ti/p/');
     if (draft) persistDesk(d, id); else persist(d);
-    return { url, oa: own ? d.line[r.b].oa : null, pts: r.pts, views: r.qrViews, record: r };
+    return { url, oa: own ? settings.oa : null, pts: r.pts, views: r.qrViews, record: r };
   },
   /* per-branch LINE OA: { branch: { oa, cards, q? } } (q = the 4 point links, managers only). Empty before the SQL is run. */
   async lineSetup() {
     if (sc) return rpc('spin_line_setup', { p_token: tk() }).catch(e => { if (/spin_line_setup/.test(e.message)) return {}; throw e; });
-    const l = load().line || {}; return Object.fromEntries(Object.entries(l).map(([b, x]) => [b, { oa: x.oa || null, cards: (x.q || []).filter(Boolean).length, q: x.q || [null, null, null, null] }]));
+    const d = load();
+    return Object.fromEntries(Object.keys(d.branches).map(b => {
+      const x = localLine(d, b);
+      return [b, { oa: x?.oa || null, cards: (x?.q || []).filter(Boolean).length, q: x?.q || [null, null, null] }];
+    }));
   },
   async lineSave(b, oa, q) {
     if (sc) return rpc('spin_line_save', { p_token: tk(), p_branch: b, p_oa: oa, p_q: q });
@@ -228,6 +295,7 @@ export const store = {
   /* ---------- managers ---------- */
   async setStock(b, changes, by) {
     if (sc) return rpc('spin_set_stock', { p_token: tk(), p_branch: b, p_changes: changes });
+    assertBranchReady(b);
     const d = load(); let n = 0;
     for (const c of changes) { const x = d.branches[b]?.items.find(y => y.id === c.id); if (!x) continue;
       if (c.remaining != null && c.remaining !== x.remaining) { d.adjustments.push({ at: Date.now(), b, id: x.id, from: x.remaining, to: c.remaining, by }); x.remaining = c.remaining; x.original = Math.max(x.original, c.remaining); }
@@ -237,11 +305,13 @@ export const store = {
   },
   async hidePrize(b, id, by) {
     if (sc) return rpc('spin_hide_prize', { p_token: tk(), p_branch: b, p_id: id });
+    assertBranchReady(b);
     const d = load(), x = d.branches[b]?.items.find(y => y.id === id); if (!x) return;
     x.archived = true; d.adjustments.push({ at: Date.now(), b, id, hide: true, by }); persist(d);
   },
   async addPrize(b, { name, emoji, tier, qty }) {
     if (sc) return rpc('spin_add_prize', { p_token: tk(), p_branch: b, p_name: name, p_emoji: emoji, p_tier: tier, p_qty: qty });
+    assertBranchReady(b);
     const d = load(); d.branches[b].items.push({ id: 'x' + Date.now().toString(36), name, emoji: emoji || '🎁', tier, original: qty, remaining: qty }); persist(d);
   },
   /* odds: { mode: 'equal' | 'tier', bands: [{ min, w: { p1: %, … } }] } for one branch */

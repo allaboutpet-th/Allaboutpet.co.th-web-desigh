@@ -26,3 +26,6 @@ export const LOCAL_QR = {
 /* LINE OA add-friend link. Shown as a QR on the staff screen after a points scan (step 2: send the receipt slip in the chat
    for extra points), and any time from the desk for customers who are not members yet. Scanning opens the OA in LINE. */
 export const LINE_OA = { url: 'https://line.me/R/ti/p/@514zlsyy', id: '@514zlsyy' };
+
+/* Chula reward cards used when the desk runs without Supabase. */
+export const LOCAL_CHULA_LINE = { oa: '@378vocgx', q: ["https://liff.line.me/1654883656-XqwKRkd4/?searchId=378vocgx&shopcardProgramId=01HG807FZ37YNAE4H203WJYC82&printablePointId=EC025A9B683CF61B6554B1060DBF4AAE","https://liff.line.me/1654883656-XqwKRkd4/?searchId=378vocgx&shopcardProgramId=01HG807FZ37YNAE4H203WJYC82&printablePointId=E50AC2BBF78C838D556145485744FD8B","https://liff.line.me/1654883656-XqwKRkd4/?searchId=378vocgx&shopcardProgramId=01HG807FZ37YNAE4H203WJYC82&printablePointId=E50AC2BBF78C838DCA942B2820565DF9"] };
