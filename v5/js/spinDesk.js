@@ -91,7 +91,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   const oaOf = b => line[b]?.oa || null;
   /* a branch with its own OA and point cards (จุฬา): the customer picks the main OA's card or the branch's */
   const two = b => !!(line[b]?.oa && line[b]?.cards > 0);
-  const parkedBackups = new Set();
+  const failedBackupPreparation = new Set();
   const lastCard = {}; /* record id → the card whose QR was shown, so step 2 opens the same OA */
   const qrActs = rec => two(rec.b)
     ? [{ label: `สะสม +${rec.pts} แต้ม · LINE หลัก (กลุ่มใหญ่) ${LINE_OA.id}`, primary: true, cls: 'line', onClick: () => setTimeout(() => openQr(rec.id, 'main')) },
@@ -328,7 +328,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (a === 'resumeBackup') {
       const staged = store.pendingDeskSpin(br);
       if (!staged) return;
-      parkedBackups.delete(staged.id);
+      failedBackupPreparation.delete(staged.id);
       if (tracksStock(br) && !sharedState?.canWrite) return toast('กรุณาปลดล็อกข้อมูลกลางก่อน');
       return backupPop();
     }
@@ -456,25 +456,19 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   function backupPop() {
     if (!alive || busy || !db || document.querySelector('.spd__sheet,.spq,.spw')) return;
     const draft = store.pendingDeskSpin(br);
-    if (!draft || parkedBackups.has(draft.id) || !['pts-ok', 'done'].includes(draft.record.st)) return;
+    if (!draft || failedBackupPreparation.has(draft.id) || !['pts-ok', 'done'].includes(draft.record.st)) return;
     const { record } = draft;
     if (record.b === 'fashion' && (sharedEnabled === null || tracksStock(record.b) && !sharedState?.canWrite)) return;
     let data;
     try { data = store.prepareDeskBackup(record.id); }
-    catch (error) { parkedBackups.add(record.id); return toast(error.message); }
+    catch (error) { failedBackupPreparation.add(record.id); return toast(error.message); }
     const el = document.createElement('div'); el.className = 'spd__sheet spd__bk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'spdBkH');
     el.innerHTML = '<div class="spd__card" style="--c:#9FDFA6;--k:#14112A"><h2 id="spdBkH">บันทึกผลหมุน</h2>' +
       '<p class="spd__bkp" role="status"></p><div class="spd__cf">' +
       '<button type="button" class="abtn" data-download>ดาวน์โหลดไฟล์ JSON</button>' +
-      '<button type="button" class="abtn" data-park>พักรายการนี้</button>' +
       '<button type="button" class="spd__go" data-bk></button></div></div>';
     document.body.append(el); sfx('pop');
-    const button = el.querySelector('[data-bk]'), status = el.querySelector('[role="status"]'), park = el.querySelector('[data-park]');
-    park.onclick = () => {
-      parkedBackups.add(record.id);
-      el.remove();
-      root.querySelector('[data-act="resumeBackup"]')?.focus();
-    };
+    const button = el.querySelector('[data-bk]'), status = el.querySelector('[role="status"]');
     el.querySelector('[data-download]').onclick = () => {
       const d = new Date(), z = n => String(n).padStart(2, '0');
       const name = ['วงล้อ', safe(data.branches[record.b]?.name || record.b),
@@ -486,14 +480,12 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     function allowSave() {
       status.textContent = tracksStock(record.b) ? 'อัปเดตข้อมูลกลางและส่งไฟล์สำรองแล้ว' : 'ส่งไฟล์สำรองขึ้นระบบแล้ว';
       button.textContent = 'บันทึกผลหมุนจริง';
-      park.disabled = false;
       button.disabled = false;
       button.onclick = async () => {
-        park.disabled = true;
         button.disabled = true;
         try { store.finishDeskSpin(record.id); }
-        catch (error) { status.textContent = error.message; park.disabled = false; button.disabled = false; return; }
-        parkedBackups.delete(record.id);
+        catch (error) { status.textContent = error.message; button.disabled = false; return; }
+        failedBackupPreparation.delete(record.id);
         el.remove(); sfx('bell'); toast('บันทึกผลหมุนจริงแล้ว');
         await refresh(); root.querySelector('#spdGo')?.focus();
       };
@@ -502,7 +494,6 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
 
     async function upload() {
       button.disabled = true;
-      park.disabled = true;
       button.textContent = 'กำลังส่งไฟล์สำรอง…';
       status.textContent = 'รอระบบยืนยันก่อนบันทึกผลหมุนจริง';
       try {
@@ -528,7 +519,6 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
         }
         status.textContent = error.message || 'ยังส่งไฟล์สำรองไม่สำเร็จ กรุณาลองส่งอีกครั้ง';
         if (error.message === 'ยังไม่ได้ตั้งที่เก็บไฟล์สำรอง') status.textContent = error.message;
-        park.disabled = false;
         button.textContent = 'ลองส่งอีกครั้ง';
         button.onclick = upload;
         button.disabled = false;
