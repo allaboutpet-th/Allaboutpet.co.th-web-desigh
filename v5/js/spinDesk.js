@@ -307,6 +307,8 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     const qi = $('#spdQ'); if (qi) qi.oninput = () => { q = qi.value; const at = qi.selectionStart; paint(); const n = $('#spdQ'); n.focus(); n.setSelectionRange(at, at); };
     [['#spdAmt', 'amount'], ['#spdStaff', 'staff'], ['#spdPh', 'phone'], ['#spdNm', 'name']].forEach(([s, k]) => { const i = $(s); if (i) i.oninput = () => { form[k] = i.value; $('#spdErr').textContent = ''; }; });
     $('#spdGo').onclick = go;
+    /* tapping the wheel itself spins too (people love to tap it): it does exactly what the spin button does, checks included */
+    $('#spdW').onclick = () => { const b = $('#spdGo'); if (b && !b.disabled) { sfx('tap'); b.click(); } };
     $('#spdGo2').onclick = () => { $('#spdStage').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' }); go(); };
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act));
     wireOdds();

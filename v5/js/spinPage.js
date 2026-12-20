@@ -94,6 +94,8 @@ function render(app, db) {
   };
   drawWheel(); drawGrid();
 
+  /* tapping the wheel spins when a spin is on offer (same as the "หมุน" button, so login and rights are checked the same way) */
+  W.addEventListener('click', () => { const b = $('#sppCta [data-go="spin"]'); if (b && !b.disabled && !busy) b.click(); });
   $('.spp__tabs').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b || busy || b.dataset.b === br) return; sfx('tap');
     br = b.dataset.b; app.querySelectorAll('.spp__tabs [data-b]').forEach(x => x.setAttribute('aria-selected', x === b)); res.textContent = ''; drawWheel(); drawGrid(); cta(); });
 
