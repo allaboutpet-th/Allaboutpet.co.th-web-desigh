@@ -62,24 +62,11 @@ export function mountHome(app, withIntro) {
       <div id="inBar"></div><div class="storm" id="storm"></div>
     </div>
   </section>
-  <section class="hours" id="hours" aria-label="ได้เวลากินแล้ว">
-    <div class="pin">
-      <span class="edge e1">อบช้า 90°C</span><span class="edge e2">เนื้อแท้ก่อนเสมอ</span><span class="edge e3">ส่งทั่วไทย</span><span class="edge e4">ฉลากอ่านง่าย</span>
-      <div class="drift dk" aria-hidden="true">${['paw','spark','bolt','plus','paw','ring'].map((k,i)=>icon(k,'dr'+(i%3))).join('')}</div>
-      <div class="hw" id="hw"><span class="hl disp">DINNER</span><span class="hl disp">O'CLOCK</span><span class="hth">ได้เวลากินแล้ว เขย่าถุงทีไร น้องวิ่งมาทุกที</span>
-        <nav class="hbr" aria-label="แบรนด์ในร้าน"><span class="hbr__k">${BRANDS.length} แบรนด์ในร้าน</span><div class="hbr__row">${BRANDS.map((b, i) => `<a class="hbt" href="#brand-${b.id}" style="--bc:${b.color};--i:${i}"><span class="hbt__n disp">${b.name}</span><span class="hbt__c">${PRODUCTS.filter(p => p.brand === b.id).length} สินค้า <span aria-hidden="true">→</span></span></a>`).join('')}</div></nav></div>
-    </div>
-  </section>
-  ${slotHTML('home', 'bnrs--home')}
   <div class="ribbon" aria-hidden="true"><svg viewBox="0 0 1440 240" preserveAspectRatio="none"><path id="rbP" d="M-260 120 C 120 40, 380 220, 760 190 S 1300 40, 1700 110" fill="none" stroke="#fff" stroke-width="110"/><text dy="22"><textPath id="rbT" href="#rbP">${'REAL FOOD FOR REAL PETS ✦ อบช้า เนื้อแท้ ✦ '.repeat(6)}</textPath></text></svg></div>
   <section class="bento" id="bento" aria-label="เลือกให้น้อง">
     <div class="sechead"><h2><span class="kin"><span>PICK FOR</span></span><span class="kin"><span>YOUR PET</span></span></h2>
-      <p>สูตรที่คุณเลือกด้านบนอยู่ในช่องใหญ่แล้ว ลองคำนวณปริมาณต่อวัน หรือไปเลือกตามประเภทน้องได้เลย</p></div>
+      <p>เลือกตามประเภทน้อง หรือลองคำนวณว่าสูตรที่เลือกด้านบน น้องควรกินวันละกี่กรัม</p></div>
     <div class="bgrid">
-      <article class="cell c-live" id="live"><span class="tag">สูตรที่เลือก</span>
-        <div class="txt"><h3 id="lvEn"></h3><p class="th" id="lvTh"></p><span class="price" id="lvPrice"></span>
-          <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn--ink" id="lvAdd" type="button">ใส่ตะกร้า</button><a class="btn" id="lvMore" href="#">ดูสูตร</a></div></div>
-        <div class="slot" id="slot"></div></article>
       <a class="cell c-pet" href="#shop-dog" style="--c:#F1CD7E" data-eyes><div><h3>DOGS</h3><p class="th">น้องหมา</p></div>${dog()}<span class="go" aria-hidden="true">${arrow()}</span></a>
       <a class="cell c-pet" href="#shop-cat" style="--c:#90C0DF" data-eyes><div><h3>CATS</h3><p class="th">น้องแมว</p></div>${cat()}<span class="go" aria-hidden="true">${arrow()}</span></a>
       <div class="cell c-calc"><div><h3>กินวันละเท่าไร</h3>
@@ -94,6 +81,15 @@ export function mountHome(app, withIntro) {
         <div class="card"><h3 style="font-size:clamp(28px,2.6vw,40px)">ยังไม่แน่ใจ ลองก่อน</h3><p>ซองทดลอง 3 สูตร ซองละ 100 ก. ราคา ${baht(99)} ให้น้องเลือกเอง</p><button class="btn btn--ink" id="trial" type="button">ใส่ชุดทดลองลงตะกร้า</button></div></div>
     </div>
   </section>
+  <section class="hours" id="hours" aria-label="ได้เวลากินแล้ว">
+    <div class="pin">
+      <span class="edge e1">อบช้า 90°C</span><span class="edge e2">เนื้อแท้ก่อนเสมอ</span><span class="edge e3">ส่งทั่วไทย</span><span class="edge e4">ฉลากอ่านง่าย</span>
+      <div class="drift dk" aria-hidden="true">${['paw','spark','bolt','plus','paw','ring'].map((k,i)=>icon(k,'dr'+(i%3))).join('')}</div>
+      <div class="hw" id="hw"><span class="hl disp">DINNER</span><span class="hl disp">O'CLOCK</span><span class="hth">ได้เวลากินแล้ว เขย่าถุงทีไร น้องวิ่งมาทุกที</span>
+        <nav class="hbr" aria-label="แบรนด์ในร้าน"><span class="hbr__k">${BRANDS.length} แบรนด์ในร้าน</span><div class="hbr__row">${BRANDS.map((b, i) => `<a class="hbt" href="#brand-${b.id}" style="--bc:${b.color};--i:${i}"><span class="hbt__n disp">${b.name}</span><span class="hbt__c">${PRODUCTS.filter(p => p.brand === b.id).length} สินค้า <span aria-hidden="true">→</span></span></a>`).join('')}</div></nav></div>
+    </div>
+  </section>
+  ${slotHTML('home', 'bnrs--home')}
   <section class="rain" id="rain" aria-label="ขนมรางวัล">
     <div class="pin" id="rainPin">
       <span class="edge e1">ส่วนผสมเดียว</span><span class="edge e2">ไม่เติมเกลือ</span><span class="edge e3">หักแบ่งง่าย</span><span class="edge e4">อบช้า</span>
@@ -143,8 +139,7 @@ export function mountHome(app, withIntro) {
     const c = $('#count'), n = String(HERO.indexOf(id) + 1).padStart(2, '0');
     if (instant || RM) c.firstElementChild.textContent = n;
     else { const sp = c.firstElementChild; sp.animate([{ translate: '0 0', opacity: 1 }, { translate: '0 -10px', opacity: 0 }], { duration: 220, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).onfinish = () => { sp.textContent = n; sp.animate([{ translate: '0 14px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }); }; }
-    // bento live cell + story step 4
-    $('#lvEn').textContent = p.en; $('#lvTh').textContent = p.th; $('#lvPrice').innerHTML = `<small>เริ่ม</small>${baht(p.sizes[0][1])}`; $('#lvMore').href = '#p-' + id;
+    // story step 4
     if (step === 3) { $('#inEn').textContent = p.en; $('#inTh').textContent = p.th + ' · ' + p.blurb; }
     calc();
   }
@@ -196,7 +191,6 @@ export function mountHome(app, withIntro) {
   addEventListener('keydown', onKey);
   const auto = $('#auto'); auto.onclick = () => { autoOn = !autoOn; auto.setAttribute('aria-pressed', autoOn); lastAct = performance.now(); };
   $('#hAdd').onclick = e => addToCart(flav(target), 0, 1, e.currentTarget);
-  $('#lvAdd').onclick = e => addToCart(flav(target), 0, 1, $('#slot'));
   $('#trial').onclick = e => { ['chicken', 'salmon', 'tuna'].forEach((id, i) => setTimeout(() => addToCart(id, 0, 1, e.currentTarget), i * 140)); };
 
   /* ---------- calculator ---------- */
@@ -420,8 +414,8 @@ export function mountHome(app, withIntro) {
     if (p1 > 0) { const b = $('#inBar').getBoundingClientRect(), bob = RM ? 0 : Math.sin(now / 2600 * 6.283) * 6, e = easeIO(p1);
       const B = { x: b.left + b.width / 2, y: b.top + b.height / 2 + bob, h: b.height, rz: PHONE() ? 6 : 12, ry: ang + (RM ? 0 : 720 * q), rx: 0, z: 0, op: 1, shadow: 1 };
       st = mixS(st, B, e);
-      const sl = $('#slot').getBoundingClientRect(), p3 = clamp((vh - $('#bento').getBoundingClientRect().top) / (.75 * vh));
-      if (p3 > 0) { const C = { x: sl.left + sl.width / 2, y: sl.top + sl.height / 2, h: sl.height, rz: -4, ry: Math.round(B.ry / 360) * 360 - 18, rx: 4, z: 30, op: 1, shadow: 0 }; st = mixS(st, C, easeIO(p3)); }
+      /* the story is over once the next section comes up: the pack leaves with the story instead of following into the page */
+      const p3 = clamp((vh - $('#bento').getBoundingClientRect().top) / (.5 * vh)); if (p3 > 0) { st.op *= 1 - easeIO(p3); st.y -= vh * .25 * easeIO(p3); }
     }
     tipTw?.tick(now);
     const tipK = tip * (1 - clamp(p1 * 2.5));

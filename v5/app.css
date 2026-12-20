@@ -2967,6 +2967,8 @@ body.menu-open.has-bar .hd{top:0}
 @media(max-width:1000px){.hed{grid-template-columns:minmax(0,1fr)}.hed__stage{position:static}}
 @media(max-width:600px){.hed__g3{grid-template-columns:1fr 1fr}.hed__g3 label:last-child{grid-column:1/-1}.hed__i{grid-template-columns:minmax(0,1fr)}.hed__a{justify-content:flex-end}.hed__save{bottom:calc(76px + env(safe-area-inset-bottom))}}
 
+/* home bento without the repeated product card: two even rows (pets + calculator, treats + ship + trial) */
+.bgrid{grid-auto-rows:minmax(260px,auto)}
 /* ---------- product grid: black tiles with thin white lines, so a wall of products reads calm instead of a rainbow ----------
    The product's own colour stays only as a soft glow behind the pack and a thin line under the photo. */
 .pgrid{background:#0B0B0C;border-left:2px solid #fff;border-top:2px solid #fff}
