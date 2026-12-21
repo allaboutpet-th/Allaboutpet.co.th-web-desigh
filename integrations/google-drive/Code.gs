@@ -22,7 +22,7 @@ function doPost(event) {
 
   const { year, month, name, content } = input;
   const match = typeof name === 'string' &&
-    /^(วงล้อ_)(20\d{2})-(0[1-9]|1[0-2])-[0-3]\d_[0-2]\d-[0-5]\d-[0-5]\d_แฟชั่นไอส์แลนด์_(จริง|ทดลอง)_[a-z0-9-]{1,40}\.xlsx$/.exec(name);
+    /^(วงล้อ_)(20\d{2})-(0[1-9]|1[0-2])-[0-3]\d_[0-2]\d-[0-5]\d-[0-5]\d_(?:เอกมัย|จุฬา|รามอินทรา|แฟชั่นไอส์แลนด์)_(จริง|ทดลอง)_[a-z0-9-]{1,40}\.xlsx$/.exec(name);
   if (!match || year !== match[2] || month !== match[3] ||
       typeof content !== 'string' || !/^UEsDB[A-Za-z0-9+/]+={0,2}$/.test(content)) {
     return result({ ok: false, error: 'bad_report' });

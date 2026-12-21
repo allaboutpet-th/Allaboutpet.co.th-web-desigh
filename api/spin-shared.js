@@ -1,10 +1,10 @@
 import { timingSafeEqual } from 'node:crypto';
 
 const repo = 'kn24482438-gif/aap-spin-backups';
-const centralBranch = 'shared/fashion-stock';
-const branchId = 'fashion';
+const centralBranch = 'shared/fashion-stock'; // the git branch that holds every branch's central stock file
 const contents = 'https://api.github.com/repos/' + repo + '/contents/';
-const statePath = 'shared/fashion-stock.json';
+// Fashion Island kept its original file; a branch joins once its file exists (POST { init } from that branch's main desk)
+const statePath = branch => branch === 'fashion' ? 'shared/fashion-stock.json' : 'shared/' + branch + '-stock.json';
 const keyPattern = /^[a-z0-9_-]{1,64}$/i;
 const knownBranches = new Set(['chula', 'ekkamai', 'ramintra', 'fashion']);
 const recentLimit = 300;
@@ -42,8 +42,9 @@ function summary(record) {
   };
 }
 
-async function readJsonFile(path, headers, signal) {
+async function readJsonFile(path, headers, signal, missingOk = false) {
   const response = await fetch(path, { headers, signal, cache: 'no-store' });
+  if (missingOk && response.status === 404) return { sha: null, data: null };
   if (!response.ok) throw new Error('GitHub read ' + response.status);
   const file = await response.json();
   return { sha: file.sha, data: JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')) };
@@ -63,6 +64,27 @@ async function archiveHistory(headers, signal) {
     ? data.records.map(summary).filter(Boolean) : []);
   archiveCache = { until: Date.now() + 20000, records };
   return records;
+}
+
+const validState = state => state?.v === 1 && Array.isArray(state.items) && Array.isArray(state.records) &&
+  state.applied && typeof state.applied === 'object' && !Array.isArray(state.applied);
+const count = v => Number.isSafeInteger(v) && v >= 0 && v <= 9999;
+/* the prize list a branch's main desk sends once to start its central stock */
+function cleanItems(items) {
+  if (!Array.isArray(items) || !items.length || items.length > 60) return null;
+  const out = [];
+  for (const i of items) {
+    if (!i || !validKey(i.id) || typeof i.name !== 'string' || !i.name.trim() || i.name.length > 80 ||
+        typeof i.tier !== 'string' || !/^[a-z0-9_-]{1,20}$/i.test(i.tier) || !count(i.remaining)) return null;
+    out.push({ id: i.id, name: i.name.trim(), emoji: typeof i.emoji === 'string' ? i.emoji.slice(0, 8) : '', tier: i.tier,
+      remaining: i.remaining, original: count(i.original) ? i.original : i.remaining, ...(i.active === false && { active: false }), ...(i.archived === true && { archived: true }) });
+  }
+  return new Set(out.map(i => i.id)).size === out.length ? out : null;
+}
+async function readAll(headers, signal) {
+  const files = await Promise.all([...knownBranches].map(async b =>
+    [b, await readJsonFile(contents + statePath(b) + '?ref=' + encodeURIComponent(centralBranch), headers, signal, true)]));
+  return Object.fromEntries(files);
 }
 
 function view(state, archive = [], archiveAvailable = true) {
@@ -96,24 +118,39 @@ export default async function handler(req, res) {
     return send(res, 405, { error: 'คำขอไม่ถูกต้อง' });
   }
 
-  const record = req.method === 'POST' ? summary(req.body?.record) : null;
-  if (req.method === 'POST' && (!record || record.b !== branchId ||
+  const init = req.method === 'POST' && req.body?.init ? req.body.init : null;
+  const record = req.method === 'POST' && !init ? summary(req.body?.record) : null;
+  if (req.method === 'POST' && !init && (!record ||
       (record.st === 'done' && !record.item) || (record.st === 'pts-ok' && !record.pts))) {
-    return send(res, 400, { error: 'ข้อมูลผลหมุนแฟชั่นไอส์แลนด์ไม่ครบ' });
+    return send(res, 400, { error: 'ข้อมูลผลหมุนไม่ครบ' });
   }
   const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
   const signal = AbortSignal.timeout(18000);
   try {
+    if (req.method === 'GET') {
+      const all = await readAll(headers, signal);
+      if (Object.values(all).some(f => f.data && !validState(f.data))) return send(res, 502, { error: 'ข้อมูลกลางอยู่ในรูปแบบที่อ่านไม่ได้' });
+      const stock = Object.fromEntries(Object.entries(all).map(([b, f]) => [b, f.data ? f.data.items : null]));
+      const merged = { records: Object.values(all).flatMap(f => f.data ? f.data.records : []) };
+      const extra = { items: stock.fashion || [], stock, canWrite, open };
+      try { return send(res, 200, { ...view(merged, await archiveHistory(headers, signal)), ...extra }); }
+      catch { return send(res, 200, { ...view(merged, archiveCache?.records || [], false), ...extra }); }
+    }
+    if (init) {
+      const b = init.branch, items = cleanItems(init.items);
+      if (!knownBranches.has(b) || !items) return send(res, 400, { error: 'รายการของรางวัลไม่ถูกต้อง' });
+      const { data } = await readJsonFile(contents + statePath(b) + '?ref=' + encodeURIComponent(centralBranch), headers, signal, true);
+      if (data) return send(res, 409, { error: 'สาขานี้มีสต็อกกลางแล้ว' });
+      const created = await fetch(contents + statePath(b), { method: 'PUT', headers, signal, body: JSON.stringify({
+        branch: centralBranch, message: 'Start central wheel stock for ' + b,
+        content: Buffer.from(JSON.stringify({ v: 1, items, records: [], applied: {} }, null, 2) + '\n').toString('base64') }) });
+      if (created.ok) return send(res, 200, { ok: true, items });
+      return send(res, created.status === 422 || created.status === 409 ? 409 : 502, { error: created.status === 422 || created.status === 409 ? 'สาขานี้มีสต็อกกลางแล้ว' : 'ตั้งสต็อกกลางไม่สำเร็จ' });
+    }
     for (let attempt = 0; attempt < 3; attempt++) {
-      const { data: state, sha } = await readJsonFile(contents + statePath + '?ref=' + encodeURIComponent(centralBranch), headers, signal);
-      if (state?.v !== 1 || !Array.isArray(state.items) || !Array.isArray(state.records) ||
-          !state.applied || typeof state.applied !== 'object' || Array.isArray(state.applied)) {
-        return send(res, 502, { error: 'ข้อมูลกลางอยู่ในรูปแบบที่อ่านไม่ได้' });
-      }
-      if (req.method === 'GET') {
-        try { return send(res, 200, { ...view(state, await archiveHistory(headers, signal)), canWrite, open }); }
-        catch { return send(res, 200, { ...view(state, archiveCache?.records || [], false), canWrite, open }); }
-      }
+      const { data: state, sha } = await readJsonFile(contents + statePath(record.b) + '?ref=' + encodeURIComponent(centralBranch), headers, signal, true);
+      if (!state) return send(res, 409, { code: 'no_stock', error: 'สาขานี้ยังไม่ได้ตั้งสต็อกกลาง' });
+      if (!validState(state)) return send(res, 502, { error: 'ข้อมูลกลางอยู่ในรูปแบบที่อ่านไม่ได้' });
       const operation = record.st === 'done' ? 'gift:' + record.item : 'points:' + record.pts;
       if (Object.hasOwn(state.applied, record.id)) {
         if (state.applied[record.id] !== operation) return send(res, 409, { error: 'รายการนี้บันทึกผลอื่นไว้แล้ว' });
@@ -133,10 +170,10 @@ export default async function handler(req, res) {
       }
       state.records = [...state.records, record].sort((a, b) => b.at - a.at).slice(0, recentLimit);
       state.applied = { ...state.applied, [record.id]: operation };
-      const update = await fetch(contents + statePath, {
+      const update = await fetch(contents + statePath(record.b), {
         method: 'PUT', headers, signal,
         body: JSON.stringify({
-          branch: centralBranch, sha, message: 'Update Fashion Island wheel history and stock',
+          branch: centralBranch, sha, message: 'Update ' + record.b + ' wheel history and stock',
           content: Buffer.from(JSON.stringify(state, null, 2) + '\n').toString('base64')
         })
       });

@@ -42,7 +42,17 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   let sharedEnabled = null, sharedState = null, sharedKey = '', sharedError = '';
   let sharedRequest = null;
   const B = () => db.branches[br];
-  const tracksStock = branch => spinOffline && sharedEnabled === true && branch === 'fashion';
+  /* central stock per branch: Fashion Island always had one; another branch joins once its main desk sets it up */
+  const CK = 'aap_spin_central_';
+  const stockOf = b => sharedState ? (sharedState.stock ? sharedState.stock[b] || null : b === 'fashion' ? sharedState.items || null : null) : null;
+  const remembered = b => { try { return localStorage.getItem(CK + b) === '1'; } catch { return false; } };
+  const isCentral = b => b === 'fashion' || !!stockOf(b) || remembered(b);
+  const setStock = (b, items) => {
+    if (!sharedState) return;
+    if (sharedState.stock) sharedState.stock[b] = items;
+    if (b === 'fashion') sharedState.items = items;
+  };
+  const tracksStock = branch => spinOffline && sharedEnabled === true && !!stockOf(branch);
 
   async function sharedCall(record) {
     const response = await fetch('/api/spin-shared', {
@@ -70,6 +80,9 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
         sharedEnabled = result.enabled === true;
         sharedState = sharedEnabled ? result : null;
         sharedError = sharedState?.archiveAvailable === false ? 'กำลังแสดงประวัติสำรองที่อ่านได้ล่าสุด' : '';
+        for (const [b, items] of Object.entries(sharedState?.stock || {})) {
+          if (items) try { localStorage.setItem(CK + b, '1'); } catch {}
+        }
         return true;
       } catch (error) {
         if (error.status === 401) { sharedKey = ''; sharedState = null; }
@@ -106,7 +119,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (!br) { try { br = localStorage.getItem(BK); } catch {} }
     if (own && db.branches[own]) br = own;
     if (!br) br = store.pendingDeskSpins()[0]?.record.b;
-    if (sharedState?.items && db.branches.fashion) db.branches.fashion.items = sharedState.items;
+    for (const b of Object.keys(db.branches)) { const items = stockOf(b); if (items) db.branches[b].items = items; }
     if (!db.branches[br]) br = ids(db).includes('ekkamai') ? 'ekkamai' : ids(db)[0];
     paint();
     return true;
@@ -160,7 +173,8 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       ${staged?.st === 'pts' ? `<div class="spd__ask hot" role="alert"><p><b>หมุนแล้ว รอสแกน QR</b> รายการ ${esc(staged.bill)}</p><button type="button" class="abtn y" data-act="resumePoints">ไปที่ QR ของรายการนี้</button></div>` : ''}
       ${staged && ['pts-ok', 'done'].includes(staged.st) ? `<div class="spd__ask hot" role="alert"><p><b>มีรายการรอบันทึก</b> รายการ ${esc(staged.bill)} ของสาขา${esc(B().name)}</p><button type="button" class="abtn y" data-act="resumeBackup">กลับไปบันทึกผล</button></div>` : ''}
       ${spinOffline && (sharedEnabled || sharedError) ? `<div class="spd__ask" aria-live="polite">
-        <p><b>${sharedState ? 'ประวัติกลาง · สต็อกกลางแฟชั่นไอส์แลนด์' : 'ข้อมูลกลางวงล้อ'}</b> ${esc(sharedError)}</p>
+        <p><b>${sharedState ? 'ประวัติกลาง · ' + (stockOf(br) ? 'สต็อกกลาง' + esc(B()?.name || '') : 'สาขานี้ยังใช้สต็อกในเครื่อง') : 'ข้อมูลกลางวงล้อ'}</b> ${esc(sharedError)}</p>
+        ${sharedState?.canWrite && sharedState.stock && !stockOf(br) && B() ? '<button type="button" class="abtn" data-act="sharedInit">ตั้งสต็อกกลางจากเครื่องนี้</button>' : ''}
         ${sharedState ? (sharedState.open ? '' : '<button type="button" class="abtn" data-act="sharedLock">เปลี่ยนรหัสข้อมูลกลาง</button>')
           : sharedEnabled ? '<form id="spdShared"><label>รหัสข้อมูลกลาง <input type="password" name="key" required autocomplete="off"></label> <button class="abtn y">ปลดล็อก</button></form>'
             : '<button type="button" class="abtn" data-act="sharedRefresh">ลองเชื่อมใหม่</button>'}</div>` : ''}
@@ -323,6 +337,20 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (a === 'big') { big = !big; sfx('toggle'); paint(); if (big) $('#spdGo').focus(); return; }
     if (a === 'choose') return openChoose();
     if (a === 'sharedRefresh') return act('sync');
+    if (a === 'sharedInit') {
+      const name = B()?.name || br;
+      if (!confirm('ตั้งสต็อกกลางของสาขา' + name + ' จากจำนวนของรางวัลในเครื่องนี้?\nกดครั้งเดียว ที่เครื่องหลักของสาขาเท่านั้น')) return;
+      try {
+        const response = await fetch('/api/spin-shared', { method: 'POST', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', ...(sharedKey && { Authorization: 'Bearer ' + sharedKey }) },
+          body: JSON.stringify({ init: { branch: br, items: B().items } }), signal: AbortSignal.timeout(22000) });
+        const result = await response.json().catch(() => null);
+        if (!response.ok && response.status !== 409) throw new Error(result?.error || 'ตั้งสต็อกกลางไม่สำเร็จ');
+        await syncShared();
+        toast(response.ok ? 'ตั้งสต็อกกลางสาขา' + name + 'แล้ว' : result?.error || 'สาขานี้มีสต็อกกลางแล้ว');
+      } catch (e) { fail(e); }
+      return refresh();
+    }
     if (a === 'sharedLock') { sharedKey = ''; sharedState = null; await syncShared(); return refresh(); }
     if (a === 'resumePoints') { pane = 'pts'; q = store.pendingDeskSpin(br)?.record.bill || ''; return paint(); }
     if (a === 'resumeBackup') {
@@ -351,7 +379,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (a === 'restoreOk') { save(pendingFile.d); log('spin', `นำเข้าข้อมูลจาก ${pendingFile.name}`); pendingFile = null; rot = 0; toast('นำเข้าข้อมูลแล้ว'); return refresh(); }
     try {
       if (tracksStock(br) && ['saveStock', 'addItem'].includes(a)) {
-        return toast('รายการและจำนวนของแฟชั่นไอส์แลนด์อิงจากสต็อกกลาง');
+        return toast('รายการและจำนวนของสาขานี้อิงจากสต็อกกลาง');
       }
       if (a === 'saveStock') { const ch = []; root.querySelectorAll('[data-q]').forEach(i => { const x = B().items.find(y => y.id === i.dataset.q), v = Math.round(+i.value), t = root.querySelector(`[data-tier="${CSS.escape(i.dataset.q)}"]`)?.value;
           if (!x) return; const nv = Number.isFinite(v) && v >= 0 ? v : x.remaining, nt = t && t !== x.tier ? t : null; /* always send remaining: an older server function would read a missing one as 0 */
@@ -399,7 +427,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   async function uploadBackup(data, record, test = false) {
     const response = await fetch('/api/spin-backup', {
       method: 'POST', headers: { 'Content-Type': 'application/json',
-        ...(record.b === 'fashion' && sharedKey && { Authorization: 'Bearer ' + sharedKey }) },
+        ...(isCentral(record.b) && sharedKey && { Authorization: 'Bearer ' + sharedKey }) },
       body: JSON.stringify({ branch: record.b, staff: record.staff, recordId: record.id,
         ...(test && { mode: 'test' }), data }),
       signal: AbortSignal.timeout(36000)
@@ -464,7 +492,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     const draft = store.pendingDeskSpin(br);
     if (!draft || failedBackupPreparation.has(draft.id) || !['pts-ok', 'done'].includes(draft.record.st)) return;
     const { record } = draft;
-    if (record.b === 'fashion' && (sharedEnabled === null || tracksStock(record.b) && !sharedState?.canWrite)) return;
+    if (isCentral(record.b) && (sharedEnabled === null || tracksStock(record.b) && !sharedState?.canWrite)) return;
     let data;
     try { data = store.prepareDeskBackup(record.id); }
     catch (error) { failedBackupPreparation.add(record.id); return toast(error.message); }
@@ -507,7 +535,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
         if (tracksStock(record.b)) {
           const { id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews } = record;
           const central = await sharedCall({ id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews });
-          sharedState.items = central.items;
+          setStock(record.b, central.items);
         }
         const backup = await uploadBackup(data, record);
         store.markDeskBackup(record.id, data);
@@ -516,7 +544,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
         if (error.code === 'sold_out' && Array.isArray(error.items)) {
           try {
             store.reopenSharedGift(record.id, error.items);
-            sharedState.items = error.items;
+            setStock(record.b, error.items);
             el.remove();
             toast(error.message);
             await refresh();
@@ -533,7 +561,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       }
     }
 
-    if (draft.uploaded && record.b !== 'fashion') allowSave();
+    if (draft.uploaded && !isCentral(record.b)) allowSave();
     else void upload();
   }
   const bkT = spinOffline ? setInterval(backupPop, 350) : 0;
@@ -556,14 +584,14 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (!real) {
       busy = true; lockUI(true); res.className = 'spd__res'; res.textContent = 'กำลังอ่านสต็อก…';
       try {
-        const synced = br === 'fashion' ? await syncShared() : true;
-        if (spinOffline && br === 'fashion' && (sharedEnabled === null || tracksStock(br) && (!synced || !sharedState))) {
+        const synced = isCentral(br) ? await syncShared() : true;
+        if (spinOffline && isCentral(br) && (sharedEnabled === null || tracksStock(br) && (!synced || !sharedState))) {
           throw new Error('กรุณาเชื่อมข้อมูลกลางก่อนทดลอง');
         }
         const latest = await store.desk();
         const branch = br;
         const picked = structuredClone(latest.branches[branch]);
-        if (tracksStock(branch)) picked.items = structuredClone(sharedState.items);
+        if (tracksStock(branch)) picked.items = structuredClone(stockOf(branch));
         const source = tracksStock(branch) ? 'github' : store.cloud ? 'supabase' : 'branch_device';
         const data = { v: 1, mode: 'test', threshold: latest.threshold, date: latest.date,
           branches: { [branch]: picked }, records: [], adjustments: [] };
@@ -596,7 +624,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     busy = true; lockUI(true); res.className = 'spd__res'; res.textContent = 'กำลังตรวจสิทธิ์…';
     let out;
     try {
-      if (spinOffline && br === 'fashion') {
+      if (spinOffline && isCentral(br)) {
         await syncShared();
         if (tracksStock(br) && sharedState?.canWrite === false) throw new Error('รหัสนี้เปิดดูประวัติได้อย่างเดียว');
         if (sharedEnabled === null || tracksStock(br) && !sharedState?.canWrite) {
@@ -604,7 +632,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
         }
       }
       out = await store.deskSpin({ b: br, bill, amount: amt, staff: form.staff.trim(), phone: form.phone, name: form.name.trim(),
-        sharedItems: tracksStock(br) ? sharedState.items : null });
+        sharedItems: tracksStock(br) ? stockOf(br) : null });
     }
     catch (e) { busy = false; lockUI(false); res.textContent = ''; err.textContent = e.message; sfx('error'); if (big) toast(e.message); if (e.auth) { db = null; paint(); } return; }
     const { record: r, slots: sl, index: i } = out, T = TIERS[sl[i]];
@@ -640,7 +668,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       try {
         if (tracksStock(r.b) && !sharedState?.canWrite) throw new Error('กรุณาปลดล็อกข้อมูลกลางก่อน');
         rec = await store.deskChoose({ id: r.id, item: choice, by: who,
-          sharedItems: tracksStock(r.b) ? sharedState.items : null });
+          sharedItems: tracksStock(r.b) ? stockOf(r.b) : null });
       }
       catch (e) { toast(e.message); sfx('error'); close(); await refresh(); return openChoose(); }
       close(); await refresh();
