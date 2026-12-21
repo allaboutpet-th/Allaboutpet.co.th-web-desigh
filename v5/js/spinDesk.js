@@ -161,7 +161,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       ${staged && ['pts-ok', 'done'].includes(staged.st) ? `<div class="spd__ask hot" role="alert"><p><b>มีรายการรอบันทึก</b> รายการ ${esc(staged.bill)} ของสาขา${esc(B().name)}</p><button type="button" class="abtn y" data-act="resumeBackup">กลับไปบันทึกผล</button></div>` : ''}
       ${spinOffline && (sharedEnabled || sharedError) ? `<div class="spd__ask" aria-live="polite">
         <p><b>${sharedState ? 'ประวัติกลาง · สต็อกกลางแฟชั่นไอส์แลนด์' : 'ข้อมูลกลางวงล้อ'}</b> ${esc(sharedError)}</p>
-        ${sharedState ? '<button type="button" class="abtn" data-act="sharedLock">เปลี่ยนรหัสข้อมูลกลาง</button>'
+        ${sharedState ? (sharedState.open ? '' : '<button type="button" class="abtn" data-act="sharedLock">เปลี่ยนรหัสข้อมูลกลาง</button>')
           : sharedEnabled ? '<form id="spdShared"><label>รหัสข้อมูลกลาง <input type="password" name="key" required autocomplete="off"></label> <button class="abtn y">ปลดล็อก</button></form>'
             : '<button type="button" class="abtn" data-act="sharedRefresh">ลองเชื่อมใหม่</button>'}</div>` : ''}
       <div class="kpis k6 spd__k">

@@ -78,14 +78,16 @@ function view(state, archive = [], archiveAvailable = true) {
 }
 
 export default async function handler(req, res) {
-  const { SPIN_SHARED_KEY: key, SPIN_SHARED_READ_KEY: readKey, SPIN_BACKUP_REPO: configuredRepo, SPIN_BACKUP_TOKEN: token } = process.env;
-  if (!key) {
+  const { SPIN_SHARED_KEY: key, SPIN_SHARED_READ_KEY: readKey, SPIN_BACKUP_REPO: configuredRepo, SPIN_BACKUP_TOKEN: token, SPIN_SHARED_OPEN: openFlag } = process.env;
+  // SPIN_SHARED_OPEN=1 (and no SPIN_SHARED_KEY): no unlock code at the desk; anyone who reaches this API may read and write
+  const open = openFlag === '1' && !key;
+  if (!key && !open) {
     return req.method === 'GET' ? send(res, 200, { enabled: false }) : send(res, 503, { error: 'ยังไม่ได้เปิดสต็อกกลาง' });
   }
-  if (key.length < 24 || configuredRepo !== repo || !token) {
+  if ((!open && key.length < 24) || configuredRepo !== repo || !token) {
     return send(res, 503, { enabled: true, error: 'ตั้งค่าข้อมูลกลางไม่ครบ' });
   }
-  const canWrite = authorized(req, key);
+  const canWrite = open || authorized(req, key);
   const canRead = canWrite || (readKey?.length >= 24 && authorized(req, readKey));
   if (!canRead) return send(res, 401, { enabled: true, error: 'กรุณาปลดล็อกข้อมูลกลาง' });
   if (req.method === 'POST' && !canWrite) return send(res, 403, { error: 'รหัสนี้เปิดดูได้อย่างเดียว' });
@@ -109,8 +111,8 @@ export default async function handler(req, res) {
         return send(res, 502, { error: 'ข้อมูลกลางอยู่ในรูปแบบที่อ่านไม่ได้' });
       }
       if (req.method === 'GET') {
-        try { return send(res, 200, { ...view(state, await archiveHistory(headers, signal)), canWrite }); }
-        catch { return send(res, 200, { ...view(state, archiveCache?.records || [], false), canWrite }); }
+        try { return send(res, 200, { ...view(state, await archiveHistory(headers, signal)), canWrite, open }); }
+        catch { return send(res, 200, { ...view(state, archiveCache?.records || [], false), canWrite, open }); }
       }
       const operation = record.st === 'done' ? 'gift:' + record.item : 'points:' + record.pts;
       if (Object.hasOwn(state.applied, record.id)) {
