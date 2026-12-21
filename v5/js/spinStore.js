@@ -194,8 +194,8 @@ export const store = {
   reopenSharedGift(id, items) {
     const draft = draftFor(id);
     const record = draft && findRec(draft.data, id);
-    if (record?.b !== 'fashion' || record.st !== 'done') throw new Error('ไม่พบรางวัลที่ให้เลือกใหม่');
-    draft.data.branches.fashion.items = items;
+    if (!record || !draft.data.branches[record.b] || record.st !== 'done') throw new Error('ไม่พบรางวัลที่ให้เลือกใหม่');
+    draft.data.branches[record.b].items = items;
     record.st = 'choose';
     delete record.item;
     delete record.itemName;
@@ -221,7 +221,7 @@ export const store = {
     if (sc) return rpc('spin_desk_spin', { p_token: tk(), p_branch: b, p_bill: bill, p_amount: amount, p_staff: staff, p_phone: phoneOf(phone), p_name: name || null });
     assertBranchReady(b);
     const d = load(), p = phoneOf(phone);
-    if (b === 'fashion' && sharedItems) d.branches[b].items = structuredClone(sharedItems);
+    if (sharedItems) d.branches[b].items = structuredClone(sharedItems);
     if (!String(bill || '').trim()) throw new Error('กรอกเลขที่ใบเสร็จ');
     if (p && !/^0\d{8,9}$/.test(p)) throw new Error('เบอร์ลูกค้าไม่ถูกต้อง');
     if (!(amount >= d.threshold)) throw new Error(`ยอดซื้อยังไม่ถึงขั้นต่ำ ฿${Number(d.threshold).toLocaleString('th-TH')}`);
@@ -237,7 +237,7 @@ export const store = {
     if (sc) return rpc('spin_desk_choose', { p_token: tk(), p_id: id, p_item: item });
     const draft = draftFor(id), d = draft?.data || load(), r = findRec(d, id);
     if (!draft) assertBranchReady(r.b);
-    if (r.b === 'fashion' && sharedItems) d.branches[r.b].items = structuredClone(sharedItems);
+    if (sharedItems) d.branches[r.b].items = structuredClone(sharedItems);
     localChoose(d, r, item, 'done');
     if (r.st === 'done') Object.assign(r, { givenAt: Date.now(), givenBy: by }); persistDesk(d, id); return r;
   },
