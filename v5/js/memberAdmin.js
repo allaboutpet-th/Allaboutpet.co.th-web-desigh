@@ -43,14 +43,14 @@ export function readMembers(body) {
 }
 
 let logged = '', fetched = 0;
-export function mountMembers(root, { u = '', who = '', log, manage = false } = {}) {
+export function mountMembers(root, { u = '', who = '', log, manage = false, settings = false } = {}) {
   if (!root) return;
   let data = null, f = 'all', q = '', err = '', timer = 0;
   try { const x = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(x?.rows)) data = x; } catch {}
   const $ = s => root.querySelector(s);
   const keep = d => { data = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { toast('เก็บในเครื่องไม่ได้ เปิดใหม่ต้องโหลดอีกครั้ง'); } };
   async function sync(force) {
-    const c = link(); if (!c || (!force && Date.now() - fetched < 55000)) return;
+    const c = link(); if (!c || (!force && Date.now() - fetched < 12000)) return;
     fetched = Date.now();
     try {
       const d = await central(c, 'list'); if (!link()) return;
@@ -64,6 +64,7 @@ export function mountMembers(root, { u = '', who = '', log, manage = false } = {
 
   function importBox() {
     const c = link();
+    if (!settings) return `<p class="mba__why">${c ? 'ต่อข้อมูลกลางแล้ว' : 'ยังไม่ได้ต่อข้อมูลกลาง'} · <a href="#admin-gdata">ตั้งค่าที่เมนูฐานข้อมูล Google</a></p>`;
     const connect = c ? '' : `<form class="pya__pin" id="mbaLink"><p>ต่อข้อมูลสมาชิกกลาง (ทำครั้งเดียวต่อเครื่อง ขอรหัสจากผู้จัดการ)</p>
       ${MEMBERS_URL ? '' : '<input id="mbaUrl" type="url" autocomplete="off" aria-label="URL ของ Apps Script" placeholder="https://script.google.com/macros/s/…/exec" required>'}
       <input id="mbaCode" type="password" autocomplete="off" aria-label="รหัสข้อมูลกลาง" placeholder="รหัสข้อมูลกลาง" required><button class="abtn y">เชื่อมต่อ</button><p class="adg__err" id="mbaLinkE" role="alert"></p></form>`;
@@ -81,11 +82,12 @@ export function mountMembers(root, { u = '', who = '', log, manage = false } = {
   }
 
   function draw() {
-    const head = '<div class="mba__head"><h2>สมาชิก</h2>' + (link() ? '<button type="button" class="abtn" id="mbaRe">รีเฟรช</button>' : '') +
-      (data || link() ? '<button type="button" class="abtn" id="mbaDel">ลบรายชื่อออกจากเครื่องนี้</button>' : '') + '</div>' +
+    const head = `<div class="mba__head"><h2>${settings ? (link() ? 'เชื่อมต่อแล้ว' : 'ยังไม่ได้เชื่อมต่อ') : 'สมาชิก'}</h2>` + (link() ? '<button type="button" class="abtn" id="mbaRe">รีเฟรช</button>' : '') +
+      (settings && (data || link()) ? '<button type="button" class="abtn" id="mbaDel">ลบรายชื่อออกจากเครื่องนี้</button>' : '') + '</div>' +
       (err ? `<p class="mba__why" role="alert">${esc(err)}</p>` : '');
     const l = shown();
-    root.innerHTML = head + (data ? `<p class="mba__why">เข้าดูโดย <b>${esc(who)}</b> · ${link() ? 'ข้อมูลกลาง อัปเดตเมื่อ' : 'ข้อมูลจากไฟล์ที่โหลดเมื่อ'} ${when(data.at)}</p>
+    if (settings) root.innerHTML = head + (data ? `<p class="mba__why">${link() ? 'ข้อมูลกลาง' : 'ไฟล์ในเครื่องนี้'} ${num(count('all'))} คน · อัปเดตเมื่อ ${when(data.at)}</p>` : '') + importBox();
+    else root.innerHTML = head + (data ? `<p class="mba__why">เข้าดูโดย <b>${esc(who)}</b> · ${link() ? 'ข้อมูลกลาง อัปเดตเมื่อ' : 'ข้อมูลจากไฟล์ที่โหลดเมื่อ'} ${when(data.at)}</p>
       <div class="mba__chips" role="group" aria-label="กรองตามช่องทางสมัคร">${Object.keys(LABEL).map(k => `<button type="button" data-f="${k}" aria-pressed="${f === k}" style="--c:${COLOR[k]}">${LABEL[k]}<b>${num(count(k))}</b></button>`).join('')}</div>
       <div class="ofil"><label class="sr" for="mbaQ">ค้นหาสมาชิก</label><input id="mbaQ" type="search" placeholder="ค้นหาชื่อ เบอร์ อีเมล" value="${esc(q)}" autocomplete="off"></div>
       <div class="mba__tbl"><table><thead><tr><th>ชื่อสมาชิก</th><th>โทรศัพท์</th><th>ช่องทาง</th><th>สมัครเมื่อ</th><th>แต้ม</th><th>LINE</th></tr></thead><tbody>
@@ -130,5 +132,5 @@ export function mountMembers(root, { u = '', who = '', log, manage = false } = {
   if (data && logged !== u) { logged = u; log?.('auth', 'เปิดดูรายชื่อสมาชิก'); }
   draw();
   sync();
-  timer = setInterval(() => { if (!root.isConnected) return clearInterval(timer); if (!document.hidden) sync(); }, 60000);
+  timer = setInterval(() => { if (!root.isConnected) return clearInterval(timer); if (!document.hidden) sync(); }, 15000);
 }
