@@ -23,11 +23,11 @@ import { mountEventAdmin } from './eventAdmin.js';
 import { mountPayAdmin } from './payAdmin.js';
 import { mountMembers } from './memberAdmin.js';
 import { kget, kset, kdel, remembered, setRemember } from './keep.js';
-import { store as spinStore } from './spinStore.js';
+import { store as spinStore, cloud } from './spinStore.js';
 let spinOff = null;
 
 /* ---------- staff session ---------- */
-const AK = 'aap-admin';
+const AK = 'aap-admin', CE = 'aap-cloud-err';
 const who = () => session()?.name || 'พนักงาน';
 const session = () => { try { const s = JSON.parse(kget(AK)); return s && s.exp > Date.now() ? s : null; } catch { return null; } };
 /* the signed-in person, read fresh from the staff list so a changed role or a switched-off account applies at once */
@@ -97,14 +97,27 @@ export function mountAdmin(app, tab = 'dash') {
       p.addEventListener('paste', e => { const v = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); if (!v) return; e.preventDefault(); v.split('').forEach((c, k) => pins[k] && (pins[k].value = c)); pins[Math.min(5, v.length)].focus(); if (v.length === 6) app.querySelector('#adgF').requestSubmit(); });
     });
     setTimeout(() => u.focus({ preventScroll: true }), 350);
+    let busy = false;
     app.querySelector('#adgF').onsubmit = async e => {
-      e.preventDefault(); const lock = +(sessionStorage.getItem('aap-admin-lock') || 0);
+      e.preventDefault(); if (busy) return; const lock = +(sessionStorage.getItem('aap-admin-lock') || 0);
       if (lock > Date.now()) { err.textContent = `ใส่ผิดหลายครั้ง รออีก ${Math.ceil((lock - Date.now()) / 1000)} วินาทีแล้วลองใหม่`; return; }
       const name = u.value.trim().toLowerCase(), pin = pins.map(p => p.value).join('');
       if (!name) { err.textContent = 'กรอกชื่อผู้ใช้พนักงานก่อน'; u.focus(); return; }
       if (pin.length < 6) { err.textContent = 'กรอกรหัส PIN ให้ครบ 6 หลัก'; pins.find(p => !p.value).focus(); return; }
       const s = staffAll()[name];
-      if (!s || await pinHash(name, pin) !== s.h) {
+      let ok = !!s && await pinHash(name, pin) === s.h;
+      /* one login for everything: a manager account also opens the database session with the same PIN (checked by
+         Supabase), so no section asks again. The manager PIN is accepted even if this browser's own PIN differs. */
+      busy = true; setRemember(app.querySelector('#adgK').checked);
+      await spinStore.logout(); sessionStorage.removeItem(CE);
+      if (cloud && s?.on && permsOf(s).includes('staff')) {
+        try {
+          const r = await spinStore.login(pin);
+          if (r.role === 'manager') ok = true; else if (!ok) await spinStore.logout();
+        } catch (x) { sessionStorage.setItem(CE, x.message); }
+      }
+      busy = false;
+      if (!ok) {
         logAct({ u: name, name: s?.name || name, t: 'auth', msg: `เข้าสู่ระบบไม่สำเร็จ (ชื่อผู้ใช้หรือ PIN ผิด)`, bad: true });
         const n = +(sessionStorage.getItem('aap-admin-fail') || 0) + 1; sessionStorage.setItem('aap-admin-fail', n);
         if (n >= 5) { sessionStorage.setItem('aap-admin-lock', Date.now() + 30e3); sessionStorage.setItem('aap-admin-fail', 0); }
@@ -115,7 +128,6 @@ export function mountAdmin(app, tab = 'dash') {
       }
       if (!s.on) { err.textContent = 'บัญชีนี้ถูกปิดใช้งาน ติดต่อผู้จัดการร้าน'; logAct({ u: name, name: s.name, t: 'auth', msg: 'พยายามเข้าสู่ระบบด้วยบัญชีที่ปิดอยู่', bad: true }); pins.forEach(p => p.value = ''); return; }
       sessionStorage.setItem('aap-admin-fail', 0);
-      setRemember(app.querySelector('#adgK').checked);
       kset(AK, JSON.stringify({ u: name, name: s.name, role: roleTh(s), exp: Date.now() + (remembered() ? 30 * 864e5 : 8 * 36e5) }));
       logAct({ u: name, name: s.name, t: 'auth', msg: 'เข้าสู่ระบบ', ok: true });
       shell();
@@ -949,7 +961,7 @@ export function mountAdmin(app, tab = 'dash') {
       <div class="ofil"><label class="sr" for="cq">ค้นหาลูกค้า</label><input id="cq" type="search" placeholder="ค้นหาชื่อหรือเบอร์" value="${esc(st.cq)}" autocomplete="off"></div>
       <ul class="cul">${l.map(c => `<li><span class="cul__r">${top.indexOf(c) + 1}</span><span class="cul__av" aria-hidden="true">${esc((c.name || '?').slice(0, 1))}</span><span class="cul__n">${esc(c.name || '-')} ${c.member ? '<em class="mem">สมาชิก</em>' : ''}<small>${esc(c.ph)}${c.email ? ' · ' + esc(c.email) : ''}</small></span><span class="cul__s"><b>${baht(c.v)}</b><small>${num(c.n)} ออเดอร์${c.last ? ' · ล่าสุด ' + thD(c.last) : ''}</small></span><button type="button" class="abtn sm" data-ph="${esc(c.ph)}">ออเดอร์</button></li>`).join('') || '<li class="empty">ไม่พบลูกค้า</li>'}</ul>`;
     wire();
-    mountMembers(M().querySelector('#shopMembers'));
+    mountMembers(M().querySelector('#shopMembers'), { who: who(), log, relogin: () => app.querySelector('#admOut').click() });
     const cq = M().querySelector('#cq'); cq.oninput = () => { st.cq = cq.value; clearTimeout(cq._t); cq._t = setTimeout(() => { customers(); const n = M().querySelector('#cq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 220); };
     M().querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { st.q = b.dataset.ph; st.f = 'all'; st.rng = { k: 'all' }; location.hash = 'admin-orders'; });
   }
