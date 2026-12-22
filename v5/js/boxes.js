@@ -2,6 +2,8 @@
    Boxes are plain CSS 3D (divs), no WebGL: the open box is the unpaid cart, taped boxes are past orders.
    Unpaid box sits closed (no tape). Tap it: the camera swings to a top view and the flaps open. Back or leave: the flaps close.
    Pay: short flaps, long flaps, tape along the seam, address label, done. Orders live in this browser only. */
+import { FALLBACK } from './spinConfig.js';
+import { backupApi, backupOrder } from './backup.js';
 import { byId, baht, SHIP_FREE, SHIP, brandOf, brandById, PRODUCTS } from './data.js';
 import { thumb } from './gl.js';
 import { RM, fast, onSkip, clamp, easeIO, esc, toast, cartItems, lineP, subtotal, cartCount, setQty, removeLine, clearCart, addToCart, onCart } from './main.js';
@@ -30,7 +32,7 @@ export async function refreshCloudOrders(only) {
   if (!cloud) return false;
   const l = orders(); let changed = false;
   await Promise.all(l.filter(o => o.cloud && o.key && (!only || o.no === only) && !['done', 'cancelled'].includes(o.cloud)).map(async o => {
-    const r = await rpc('shop_order_status', { p_no: o.no, p_key: o.key }).catch(() => null);
+    const r = await (o.fb ? backupApi(`/order?no=${encodeURIComponent(o.no)}&key=${encodeURIComponent(o.key)}`) : rpc('shop_order_status', { p_no: o.no, p_key: o.key })).catch(() => null);
     if (r?.status && r.status !== o.cloud) { o.cloud = r.status; o.st = CLOUD_ST[r.status]; changed = true; }
   }));
   if (changed) saveOrders(l);
@@ -561,9 +563,10 @@ export function mountCheckout(app) {
     const btns = app.querySelectorAll('[type=submit]'); btns.forEach(b => b.disabled = true); const label = $('#coPay').textContent; $('#coPay').textContent = 'กำลังสร้างออเดอร์…';
     const c = { how, pay, store, name: F.name.value.trim().replace(/\s+/g, ' '), phone: normPhone(F.phone.value), addr: how === 'home' ? F.addr.value.trim().replace(/\s+/g, ' ') : '', zip: how === 'home' ? F.zip.value.trim() : '', member: me()?.id || '' };
     try {
-      const r = await rpc('shop_order_create', { p_items: it.map(i => ({ id: i.id, s: i.s, q: i.q })), p_contact: c });
+      const want = it.map(i => ({ id: i.id, s: i.s, q: i.q }));
+      const r = await rpc('shop_order_create', { p_items: want, p_contact: c }).catch(er => { if (er.down && FALLBACK) return backupOrder(want, c); throw er; });
       if (how === 'home' && $('#cKeep').checked) saveAddr({ label: lab, name: c.name, phone: c.phone, addr: c.addr, zip: c.zip });
-      const o = { ...c, no: r.no, key: r.key, cloud: r.status, st: CLOUD_ST[r.status], at: Date.now(), items: it.map(i => ({ ...i })), sub: r.sub, disc: 0, ship: r.ship, total: r.total, code: '' };
+      const o = { ...c, no: r.no, key: r.key, fb: r.fb, cloud: r.status, st: CLOUD_ST[r.status], at: Date.now(), items: it.map(i => ({ ...i })), sub: r.sub, disc: 0, ship: r.ship, total: r.total, code: '' };
       saveOrders([o, ...orders()]); clearCart(); noWipe = true; sfx('register');
       location.hash = 'order-' + o.no;
     } catch (er) {
@@ -642,7 +645,7 @@ function mountCloudDone(app, o) {
         <h1 class="dn__h disp">${st === 'cancelled' ? 'CANCELLED' : wait || st === 'slip-check' ? 'ALMOST!' : 'THANK YOU!'}</h1>
         <p class="dn__s" role="status">${{ 'awaiting-payment': `ออเดอร์ถูกสร้างแล้ว เหลือขั้นตอนเดียว: ชำระ <b>${baht(o.total)}</b> ผ่าน LINE`, 'slip-check': 'ได้รับสลิปแล้ว ร้านกำลังตรวจสอบยอดให้', cod: o.how === 'pick' ? `จ่าย ${baht(o.total)} ตอนมารับ` : `เตรียมเงิน ${baht(o.total)} ตอนรับของ`, paid: `ชำระ ${baht(o.total)} เรียบร้อย ร้านกำลังเตรียมของ`, shipped: o.how === 'pick' ? 'ของพร้อมให้มารับที่ร้านแล้ว' : 'ร้านส่งของออกไปแล้ว', done: 'ออเดอร์นี้เสร็จสมบูรณ์', cancelled: 'ออเดอร์นี้ถูกยกเลิก' }[st] || ''}</p>
         ${wait ? `<a class="dn__line" href="${payLink(o)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9c1.4-1.6 2.1-3.2 2.1-4.9C22 6.6 17.5 3 12 3z" fill="currentColor"/></svg>ชำระผ่าน LINE ${baht(o.total)}</a>
-          <ol class="dn__how"><li>กดปุ่มด้านบน แชท LINE ของร้าน (${esc(LINE_OA.id)}) จะเปิดพร้อมข้อความ "ชำระออเดอร์ ${esc(o.no)}" แล้วกด<b>ส่ง</b></li><li>ร้านส่ง QR พร้อมเพย์ยอด ${baht(o.total)} กลับมาในแชท</li><li>สแกนจ่ายด้วยแอปธนาคาร แล้ว<b>ส่งรูปสลิป</b>ในแชทเดียวกัน หน้านี้จะเปลี่ยนเป็น "ชำระแล้ว" เอง</li></ol>` : ''}
+          ${o.fb ? `<ol class="dn__how"><li>กดปุ่มด้านบน แชท LINE ของร้าน (${esc(LINE_OA.id)}) จะเปิดพร้อมข้อความ "ชำระออเดอร์ ${esc(o.no)}" แล้วกด<b>ส่ง</b></li><li>ตอนนี้ระบบอัตโนมัติไม่พร้อม ร้านจะแจ้งช่องทางโอนยอด ${baht(o.total)} ในแชท</li><li>โอนแล้ว<b>ส่งรูปสลิป</b>ในแชทเดียวกัน ร้านตรวจให้เอง</li></ol>` : `<ol class="dn__how"><li>กดปุ่มด้านบน แชท LINE ของร้าน (${esc(LINE_OA.id)}) จะเปิดพร้อมข้อความ "ชำระออเดอร์ ${esc(o.no)}" แล้วกด<b>ส่ง</b></li><li>ร้านส่ง QR พร้อมเพย์ยอด ${baht(o.total)} กลับมาในแชท</li><li>สแกนจ่ายด้วยแอปธนาคาร แล้ว<b>ส่งรูปสลิป</b>ในแชทเดียวกัน หน้านี้จะเปลี่ยนเป็น "ชำระแล้ว" เอง</li></ol>`}` : ''}
         ${st !== 'cancelled' ? `<ol class="dn__tl"><li class="on">สั่งซื้อแล้ว</li><li class="${n >= 3 || st === 'cod' ? 'on' : ''}">${st === 'cod' ? 'ยืนยันออเดอร์' : 'ชำระเงิน'}</li><li class="${n >= 4 ? 'on' : ''}">${o.how === 'pick' ? 'พร้อมรับที่ร้าน' : 'ส่งของแล้ว'}</li><li class="${n >= 5 ? 'on' : ''}">${o.how === 'pick' ? 'รับของแล้ว' : 'ถึงบ้าน'}</li></ol>` : ''}
         <div class="co__card dn__card"><p><b>${o.how === 'pick' ? 'รับที่' : 'ส่งถึง'}</b> ${esc(o.name)} · ${esc(fmtPhone(o.phone))}</p><p>${esc(o.how === 'pick' ? (s?.th || '') + ' · ร้านแจ้งเมื่อของพร้อม' : o.addr + ' ' + o.zip)}</p>
           <p><b>${units(o.items)} ชิ้น</b> · สินค้า ${baht(o.sub)} · ค่าส่ง ${o.ship ? baht(o.ship) : 'ฟรี'} · <b>รวม ${baht(o.total)}</b></p></div>
