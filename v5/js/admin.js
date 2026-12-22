@@ -949,7 +949,7 @@ export function mountAdmin(app, tab = 'dash') {
       <div class="ofil"><label class="sr" for="cq">ค้นหาลูกค้า</label><input id="cq" type="search" placeholder="ค้นหาชื่อหรือเบอร์" value="${esc(st.cq)}" autocomplete="off"></div>
       <ul class="cul">${l.map(c => `<li><span class="cul__r">${top.indexOf(c) + 1}</span><span class="cul__av" aria-hidden="true">${esc((c.name || '?').slice(0, 1))}</span><span class="cul__n">${esc(c.name || '-')} ${c.member ? '<em class="mem">สมาชิก</em>' : ''}<small>${esc(c.ph)}${c.email ? ' · ' + esc(c.email) : ''}</small></span><span class="cul__s"><b>${baht(c.v)}</b><small>${num(c.n)} ออเดอร์${c.last ? ' · ล่าสุด ' + thD(c.last) : ''}</small></span><button type="button" class="abtn sm" data-ph="${esc(c.ph)}">ออเดอร์</button></li>`).join('') || '<li class="empty">ไม่พบลูกค้า</li>'}</ul>`;
     wire();
-    mountMembers(M().querySelector('#shopMembers'), { u: session().u, who: who(), log });
+    mountMembers(M().querySelector('#shopMembers'), { u: session().u, who: who(), log, manage: permsOf(me()).includes('staff') });
     const cq = M().querySelector('#cq'); cq.oninput = () => { st.cq = cq.value; clearTimeout(cq._t); cq._t = setTimeout(() => { customers(); const n = M().querySelector('#cq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 220); };
     M().querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { st.q = b.dataset.ph; st.f = 'all'; st.rng = { k: 'all' }; location.hash = 'admin-orders'; });
   }
