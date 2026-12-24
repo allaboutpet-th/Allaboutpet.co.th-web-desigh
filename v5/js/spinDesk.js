@@ -173,7 +173,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       ${pendingFile ? `<div class="spd__ask" role="alert"><p><b>แทนที่ข้อมูลทั้งหมดด้วยไฟล์ "${esc(pendingFile.name)}"?</b> ${pendingFile.d.records.length ? `มีประวัติ ${fmt(pendingFile.d.records.length)} รายการ` : 'ไฟล์นี้ไม่มีประวัติ เริ่มกิจกรรมใหม่'} · ข้อมูลเดิมบนเครื่องนี้จะหายไป</p><button type="button" class="abtn y" data-act="restoreOk">แทนที่</button><button type="button" class="abtn" data-act="restoreNo">ยกเลิก</button></div>` : ''}
       ${store.cloud || canStore() ? '' : '<p class="spd__warn">เบราว์เซอร์นี้บันทึกข้อมูลไม่ได้ (โหมดส่วนตัว?) ห้ามใช้บันทึกสิทธิ์จริง</p>'}
       ${pend ? `<div class="spd__ask hot" role="alert"><p><b>มีรางวัลรอลูกค้าเลือก</b> รายการ ${esc(pend.bill)} · ${TIERS[pend.slot].th}</p><button type="button" class="abtn y" data-act="choose">เลือกรางวัล</button></div>` : ''}
-      ${staged?.st === 'pts' ? `<div class="spd__ask hot" role="alert"><p><b>หมุนแล้ว รอสแกน QR</b> รายการ ${esc(staged.bill)}</p><button type="button" class="abtn y" data-act="resumePoints">เปิด QR ของรายการนี้</button>${mgr() ? '<button type="button" class="abtn" data-act="dropPoints">ยกเลิกรายการ (ผู้จัดการ)</button>' : ''}</div>` : ''}
+      ${staged?.st === 'pts' ? `<div class="spd__ask hot" role="alert"><p><b>หมุนแล้ว รอสแกน QR</b> รายการ ${esc(staged.bill)}</p><button type="button" class="abtn y" data-act="resumePoints">เปิด QR ของรายการนี้</button><button type="button" class="abtn" data-act="dropPoints">ยกเลิกรายการ</button></div>` : ''}
       ${staged && ['pts-ok', 'done'].includes(staged.st) ? `<div class="spd__ask hot" role="alert"><p><b>มีรายการรอบันทึก</b> รายการ ${esc(staged.bill)} ของสาขา${esc(B().name)}</p><button type="button" class="abtn y" data-act="resumeBackup">กลับไปบันทึกผล</button></div>` : ''}
       ${spinOffline && (sharedEnabled || sharedError) ? `<div class="spd__ask" aria-live="polite">
         <p><b>${sharedState ? 'ประวัติกลาง · ' + (stockOf(br) ? 'สต็อกกลาง' + esc(B()?.name || '') : 'สาขานี้ยังใช้สต็อกในเครื่อง') : 'ข้อมูลกลางวงล้อ'}</b> ${esc(sharedError)}</p>
@@ -362,7 +362,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       return two(br) ? root.querySelector('.spd__pane').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' }) : openQr(staged.id);
     }
     if (a === 'dropPoints') {
-      const staged = store.pendingDeskSpin(br)?.record; if (!staged || !mgr()) return;
+      const staged = store.pendingDeskSpin(br)?.record; if (!staged) return;
       if (!confirm(`ยกเลิกรายการ ${staged.bill} ?\nใช้เฉพาะรายการทดลองหรือกดผิด ลูกค้าจะไม่ได้แต้มจากรายการนี้`)) return;
       try { store.discardDeskSpin(staged.id); } catch (e) { return fail(e); }
       log('spin', `ยกเลิกรายการรอสแกน ${staged.bill}`, staged.bill); q = ''; toast(`ยกเลิกรายการ ${staged.bill} แล้ว`);
