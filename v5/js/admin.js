@@ -22,6 +22,7 @@ import { mountHeroAdmin } from './heroAdmin.js';
 import { mountEventAdmin } from './eventAdmin.js';
 import { mountPayAdmin } from './payAdmin.js';
 import { lineOrders } from './lineOrders.js';
+import { checkCapacity } from './reportBackup.js';
 import { needsStoreCode, keepStoreCode } from './backupAdmin.js';
 import { mountMembers } from './memberAdmin.js';
 import { kget, kset, kdel, remembered, setRemember } from './keep.js';
@@ -145,12 +146,16 @@ export function mountAdmin(app, tab = 'dash') {
     ro = new ResizeObserver(() => { clearTimeout(ro._t); ro._t = setTimeout(() => app.querySelectorAll('[data-chart]').forEach(drawChart), 120); });
     ro.observe(app.querySelector('#admMain'));
     view();
+    if (can('report')) checkCapacity(app.querySelector('#adm'), { done: msg => did('report', msg), make: fullReport });
   }
   const M = () => app.querySelector('#admMain');
   function view() {
     if (!session()) return gate();
     /* ออเดอร์ LINE lives inside ออเดอร์ now; the old address opens that view */
     if (st.tab === 'pay') { st.tab = 'orders'; st.src = 'line'; history.replaceState(null, '', '#admin-orders'); }
+    /* the Drive set-up window has its own address, not a menu entry */
+    const driveSetup = st.tab === 'drive';
+    if (driveSetup) { st.tab = 'report'; history.replaceState(null, '', '#admin-report'); }
     if (!me()) { kdel(AK); toast('บัญชีนี้ถูกปิดใช้งาน เข้าสู่ระบบใหม่อีกครั้ง'); return gate(); }
     closeDrawer(true); closeEditor(true); closeSheet(true);
     /* a tab you have no right to open sends you to the first one you can */
@@ -163,6 +168,7 @@ export function mountAdmin(app, tab = 'dash') {
     /* what was just changed in the LINE view must be re-read; otherwise at most every 14 s */
     if (['dash', 'orders', 'customers', 'report'].includes(st.tab) && Date.now() - lineAt > 14000) loadLines();
     ({ dash, orders, products, stock: stockV, customers, promos, banners: () => mountBanners(M, { canEdit: can('promos.edit'), sheet, closeSheet, bar, ic, log }), hero: () => mountHeroAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), events: () => mountEventAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), spin: spinV, report, staff: staffV })[st.tab]?.();
+    if (driveSetup && can('report')) checkCapacity(app.querySelector('#adm'), { setup: true, done: msg => did('report', msg), make: () => fullReport([]) });
     M().scrollTop = 0; window.scrollTo(0, 0);
   }
 
@@ -1195,6 +1201,14 @@ export function mountAdmin(app, tab = 'dash') {
       const blob = xlsx(buildSheets(l, s, f, t)); download(blob, `ALLABOUTPET-report-${f}_${t}.xlsx`);
       did('report', `ดาวน์โหลดรายงาน Excel ${from} ถึง ${to} (${num(l.length)} ออเดอร์)`);
     };
+  }
+  /* every sheet, all dates, plus the full detail of the orders about to be removed */
+  async function fullReport(removing) {
+    await loadLines();
+    const all = data(), sheets = buildSheets(all, new Set(['sum', 'ord', 'line', 'prod', 'stk', 'lot', 'mov', 'cus', 'pro']), iso(oldest(all)), iso(Date.now()));
+    sheets.push({ name: 'ออเดอร์ที่จะลบ', title: 'ออเดอร์ที่จะลบออกจากฐานข้อมูล', sub: `ณ ${new Date().toLocaleString('th-TH')}`, cols: [13, 17, 14, 22, 14, 12, 12, 40, 50, 12], head: ['เลขที่', 'วันเวลา', 'สถานะ', 'ลูกค้า', 'เบอร์', 'ช่องทาง', 'สาขา', 'ที่อยู่', 'สินค้า', 'รวม'],
+      rows: removing.map(o => [o.no, { v: o.at, f: 'date' }, o.status, o.name || '', o.phone || '', o.how === 'pick' ? 'รับที่ร้าน' : 'ส่งถึงบ้าน', o.store || '', `${o.addr || ''} ${o.zip || ''}`.trim(), o.items.map(i => `${i.name} ${i.label} ×${i.q}`).join(', '), { v: o.total, f: 'money' }]) });
+    return xlsx(sheets);
   }
   function buildSheets(l, sel, f, t) {
     const ok = live(l), m = metrics(l), sub = `ช่วง ${f} ถึง ${t} · ดาวน์โหลด ${new Date().toLocaleString('th-TH')}`, out = [];
