@@ -25,7 +25,7 @@ import { lineOrders } from './lineOrders.js';
 import { needsStoreCode, keepStoreCode } from './backupAdmin.js';
 import { mountMembers } from './memberAdmin.js';
 import { kget, kset, kdel, remembered, setRemember } from './keep.js';
-import { store as spinStore } from './spinStore.js';
+import { store as spinStore, cloud as mainOn, token as mainToken } from './spinStore.js';
 let spinOff = null;
 
 /* ---------- staff session ---------- */
@@ -121,6 +121,8 @@ export function mountAdmin(app, tab = 'dash') {
       sessionStorage.setItem('aap-admin-fail', 0);
       keepStoreCode(app.querySelector('#adgS')?.value);
       setRemember(app.querySelector('#adgK').checked);
+      /* the main system checks the PIN itself; signing in there with the same one saves a second PIN box later */
+      if (mainOn && !mainToken()) spinStore.login(pin).catch(() => {});
       kset(AK, JSON.stringify({ u: name, name: s.name, role: roleTh(s), exp: Date.now() + (remembered() ? 30 * 864e5 : 8 * 36e5) }));
       logAct({ u: name, name: s.name, t: 'auth', msg: 'เข้าสู่ระบบ', ok: true });
       shell();
