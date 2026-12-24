@@ -153,6 +153,9 @@ export function mountAdmin(app, tab = 'dash') {
     if (!session()) return gate();
     /* ออเดอร์ LINE lives inside ออเดอร์ now; the old address opens that view */
     if (st.tab === 'pay') { st.tab = 'orders'; st.src = 'line'; history.replaceState(null, '', '#admin-orders'); }
+    /* the Drive set-up window has its own address, not a menu entry */
+    const driveSetup = st.tab === 'drive';
+    if (driveSetup) { st.tab = 'report'; history.replaceState(null, '', '#admin-report'); }
     if (!me()) { kdel(AK); toast('บัญชีนี้ถูกปิดใช้งาน เข้าสู่ระบบใหม่อีกครั้ง'); return gate(); }
     closeDrawer(true); closeEditor(true); closeSheet(true);
     /* a tab you have no right to open sends you to the first one you can */
@@ -165,6 +168,7 @@ export function mountAdmin(app, tab = 'dash') {
     /* what was just changed in the LINE view must be re-read; otherwise at most every 14 s */
     if (['dash', 'orders', 'customers', 'report'].includes(st.tab) && Date.now() - lineAt > 14000) loadLines();
     ({ dash, orders, products, stock: stockV, customers, promos, banners: () => mountBanners(M, { canEdit: can('promos.edit'), sheet, closeSheet, bar, ic, log }), hero: () => mountHeroAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), events: () => mountEventAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), spin: spinV, report, staff: staffV })[st.tab]?.();
+    if (driveSetup && can('report')) checkCapacity(app.querySelector('#adm'), { setup: true, done: msg => did('report', msg), make: () => fullReport([]) });
     M().scrollTop = 0; window.scrollTo(0, 0);
   }
 

@@ -238,6 +238,19 @@ export async function handle(request, env) {
     }
     /* capacity: the back office warns near the limit, saves the reports, then removes finished orders only.
        Members, wheel stock and open orders are never removed here. */
+    /* where the reports are saved: typed once for the whole shop, read back by any device that has the store code */
+    if (route === 'GET /staff/drive') {
+      await staff(env, request, ip);
+      return out((await env.DB.prepare("select body from copy where t = 'drive'").first())?.body || '{}');
+    }
+    if (route === 'POST /staff/drive') {
+      await staff(env, request, ip);
+      const b = await body(), u = String(b?.url || ''), k = String(b?.code || '');
+      need(/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(u), 'URL ต้องเป็นของ script.google.com และลงท้าย /exec');
+      need(k.length >= 12 && k.length <= 200, 'รหัสสำรองต้องยาว 12 ตัวขึ้นไป');
+      await env.DB.prepare("insert into copy (t, body, at) values ('drive', ?1, ?2) on conflict (t) do update set body = ?1, at = ?2").bind(JSON.stringify({ url: u, code: k }), Date.now()).run();
+      return out({ ok: true });
+    }
     if (route === 'GET /staff/capacity') {
       await staff(env, request, ip);
       const size = (await env.DB.prepare('select 1').run()).meta.size_after;
