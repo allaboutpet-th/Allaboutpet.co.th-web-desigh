@@ -112,9 +112,10 @@ async function memberList(env) {
 /* ---------- the 12.12 wheel's central stock ----------
    Same contract as the site's /api/spin-shared (which kept it in a private GitHub repo), here in D1 so desks can ask every
    few seconds. Open like before: no unlock code, prize stock and spin results only, never customer contacts.
-   The first request copies the old central stock across. */
+   The first request fills every branch from the backup files the desks have sent (real customers only). Trial spins
+   (body.record.test) never take a prize. */
 const BRANCHES = ['chula', 'ekkamai', 'ramintra', 'fashion'];
-const OLD_SPIN = 'https://awwwards-desigh.vercel.app/api/spin-shared';
+const OLD_SPIN = 'https://awwwards-desigh.vercel.app/api/spin-shared?recount=1';
 const id64 = v => typeof v === 'string' && /^[a-z0-9_-]{1,64}$/i.test(v);
 const count = v => Number.isSafeInteger(v) && v >= 0 && v <= 9999;
 
@@ -179,6 +180,7 @@ async function spinWrite(env, body) {
     if (!row) return [{ code: 'no_stock', error: 'สาขานี้ยังไม่ได้ตั้งสต็อกกลาง' }, 409];
     const state = JSON.parse(row.body);
     if (Object.hasOwn(state.applied, rec.id)) return state.applied[rec.id] === operation(rec) ? [{ ok: true, items: state.items, duplicate: true }] : [{ error: 'รายการนี้บันทึกผลอื่นไว้แล้ว' }, 409];
+    if (body.record.test === true) return [{ ok: true, items: state.items, skipped: true }];
     if (rec.st === 'done') {
       const item = state.items.find(p => p.id === rec.item);
       if (!item || item.archived || item.active === false || !(item.remaining > 0)) return [{ code: 'sold_out', items: state.items, error: 'ของรางวัลหมดแล้ว กรุณาเลือกใหม่' }, 409];

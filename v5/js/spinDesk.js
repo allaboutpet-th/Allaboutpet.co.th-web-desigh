@@ -6,7 +6,7 @@
    "จอลูกค้า" blows the wheel up to the whole screen so the customer can watch it turn. ---------- */
 import { TIERS, GIFT_TIERS, ids, items, live, inStock, giftsLeft, slots, draw, layout, oddsKeys, oddsOf, equalW, chances, r1, dayKey, wheelSVG, turn, picHTML, winPop, qrPop, slipPop, isJoinLink, tint, canStore, fromFile, save } from './spin.js';
 import { store, spinOffline } from './spinStore.js';
-import { backupJson } from './spinBackupFormat.js';
+import { backupJson, isTest } from './spinBackupFormat.js';
 import { LINE_OA, FALLBACK } from './spinConfig.js';
 import { RM, esc, toast } from './main.js';
 import { sfx } from './sfx.js';
@@ -537,7 +537,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       try {
         if (tracksStock(record.b)) {
           const { id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews } = record;
-          const central = await sharedCall({ id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews });
+          const central = await sharedCall({ id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews, test: isTest(record) });
           setStock(record.b, central.items);
         }
         const backup = await uploadBackup(data, record);

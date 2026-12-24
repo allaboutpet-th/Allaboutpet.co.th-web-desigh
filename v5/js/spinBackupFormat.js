@@ -26,3 +26,6 @@ export function backupJson(data, record, test = false) {
   }
   return json.slice(0, -2) + ',\n "report": ' + JSON.stringify(report) + '\n}\n';
 }
+
+/* a trial run, not a customer: trial mode, or a name typed as a test. It never takes a prize out of the central stock */
+export const isTest = r => r?.real === false || r?.src === 'test' || /ทดสอบ|ทดลอง|เทส|test/i.test(r?.name || '');
