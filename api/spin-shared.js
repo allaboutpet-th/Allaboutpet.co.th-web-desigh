@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { isTest } from '../v5/js/spinBackupFormat.js';
 
 const repo = 'kn24482438-gif/aap-spin-backups';
 const centralBranch = 'shared/fashion-stock'; // the git branch that holds every branch's central stock file
@@ -87,6 +88,33 @@ async function readAll(headers, signal) {
   return Object.fromEntries(files);
 }
 
+/* GET ?recount=1: stock worked out from every real backup file each branch has sent: what the branch started with, less
+   the gifts real customers took. Names are read here only to leave trial runs out; none are sent back. */
+async function recount(headers, signal) {
+  const response = await fetch('https://api.github.com/repos/' + repo + '/git/trees/main?recursive=1', { headers, signal });
+  if (!response.ok) throw new Error('GitHub tree ' + response.status);
+  const { tree, truncated } = await response.json();
+  if (truncated || !Array.isArray(tree)) throw new Error('GitHub tree incomplete');
+  const paths = tree.map(e => e.path).filter(p => /^spin\/\d{4}-\d{2}-\d{2}\/(?:chula|ekkamai|ramintra|fashion)\/[\w-]+\.json$/.test(p)).sort();
+  const files = [];
+  for (let i = 0; i < paths.length; i += 12) files.push(...await Promise.all(paths.slice(i, i + 12).map(async p =>
+    ({ b: p.split('/')[2], data: (await readJsonFile(contents + p, headers, signal)).data }))));
+  const central = await readAll(headers, signal);
+  const all = new Map(), trial = new Set(), newest = {};
+  for (const { b, data } of files) { // oldest first, so the newest file of a branch wins
+    newest[b] = data.branches?.[b]?.items || newest[b];
+    for (const r of data.records || []) { if (!r?.id) continue; all.set(r.id, r); if (isTest(r)) trial.add(r.id); }
+  }
+  for (const state of Object.values(central)) for (const r of state.data?.records || []) if (!all.has(r.id)) all.set(r.id, r);
+  const real = [...all.values()].filter(r => !trial.has(r.id) && !isTest(r)).map(summary).filter(Boolean);
+  const stock = Object.fromEntries([...knownBranches].map(b => {
+    const items = cleanItems(central[b].data?.items || newest[b]);
+    return [b, items && items.map(i => ({ ...i, remaining: Math.max(0, i.original - real.filter(r => r.b === b && r.st === 'done' && r.item === i.id).length) }))];
+  }));
+  return { enabled: true, stock, records: real.sort((a, b) => b.at - a.at).slice(0, recentLimit), files: paths.length, trials: trial.size };
+}
+let recountCache;
+
 function view(state, archive = [], archiveAvailable = true) {
   const records = new Map();
   for (const record of [...archive].reverse().concat(state.records)) {
@@ -118,6 +146,8 @@ export default async function handler(req, res) {
     return send(res, 405, { error: 'คำขอไม่ถูกต้อง' });
   }
 
+  // the central stock now lives in the Cloudflare Worker (cloudflare/worker.js); this stays readable so it can be copied once
+  if (req.method === 'POST') return send(res, 409, { error: 'สต็อกกลางย้ายที่แล้ว กรุณารีเฟรชหน้านี้' });
   const init = req.method === 'POST' && req.body?.init ? req.body.init : null;
   const record = req.method === 'POST' && !init ? summary(req.body?.record) : null;
   if (req.method === 'POST' && !init && (!record ||
@@ -127,6 +157,10 @@ export default async function handler(req, res) {
   const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
   const signal = AbortSignal.timeout(18000);
   try {
+    if (req.method === 'GET' && req.query?.recount) {
+      if (!(recountCache?.until > Date.now())) recountCache = { until: Date.now() + 60000, value: await recount(headers, signal) };
+      return send(res, 200, recountCache.value);
+    }
     if (req.method === 'GET') {
       const all = await readAll(headers, signal);
       if (Object.values(all).some(f => f.data && !validState(f.data))) return send(res, 502, { error: 'ข้อมูลกลางอยู่ในรูปแบบที่อ่านไม่ได้' });

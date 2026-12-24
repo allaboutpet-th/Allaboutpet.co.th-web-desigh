@@ -6,8 +6,8 @@
    "จอลูกค้า" blows the wheel up to the whole screen so the customer can watch it turn. ---------- */
 import { TIERS, GIFT_TIERS, ids, items, live, inStock, giftsLeft, slots, draw, layout, oddsKeys, oddsOf, equalW, chances, r1, dayKey, wheelSVG, turn, picHTML, winPop, qrPop, slipPop, isJoinLink, tint, canStore, fromFile, save } from './spin.js';
 import { store, spinOffline } from './spinStore.js';
-import { backupJson } from './spinBackupFormat.js';
-import { LINE_OA } from './spinConfig.js';
+import { backupJson, isTest } from './spinBackupFormat.js';
+import { LINE_OA, FALLBACK } from './spinConfig.js';
 import { RM, esc, toast } from './main.js';
 import { sfx } from './sfx.js';
 import { xlsx, download } from './xlsx.js';
@@ -41,6 +41,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   const mgr = () => canEdit && (!store.cloud || S()?.role === 'manager');
   let sharedEnabled = null, sharedState = null, sharedKey = '', sharedError = '';
   let sharedRequest = null;
+  const SHARED = FALLBACK ? FALLBACK + '/spin' : '/api/spin-shared';
   const B = () => db.branches[br];
   /* central stock per branch: Fashion Island always had one; another branch joins once its main desk sets it up */
   const CK = 'aap_spin_central_';
@@ -55,7 +56,8 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
   const tracksStock = branch => spinOffline && sharedEnabled === true && !!stockOf(branch);
 
   async function sharedCall(record) {
-    const response = await fetch('/api/spin-shared', {
+    const known = !record && sharedState?.ver ? '?v=' + sharedState.ver : '';
+    const response = await fetch(SHARED + known, {
       method: record ? 'POST' : 'GET', cache: 'no-store',
       headers: { ...(sharedKey && { Authorization: 'Bearer ' + sharedKey }),
         ...(record && { 'Content-Type': 'application/json' }) },
@@ -77,6 +79,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     if (!sharedRequest) sharedRequest = (async () => {
       try {
         const result = await sharedCall();
+        if (result.same) return true;
         sharedEnabled = result.enabled === true;
         sharedState = sharedEnabled ? result : null;
         sharedError = sharedState?.archiveAvailable === false ? 'กำลังแสดงประวัติสำรองที่อ่านได้ล่าสุด' : '';
@@ -341,7 +344,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       const name = B()?.name || br;
       if (!confirm('ตั้งสต็อกกลางของสาขา' + name + ' จากจำนวนของรางวัลในเครื่องนี้?\nกดครั้งเดียว ที่เครื่องหลักของสาขาเท่านั้น')) return;
       try {
-        const response = await fetch('/api/spin-shared', { method: 'POST', cache: 'no-store',
+        const response = await fetch(SHARED, { method: 'POST', cache: 'no-store',
           headers: { 'Content-Type': 'application/json', ...(sharedKey && { Authorization: 'Bearer ' + sharedKey }) },
           body: JSON.stringify({ init: { branch: br, items: B().items } }), signal: AbortSignal.timeout(22000) });
         const result = await response.json().catch(() => null);
@@ -534,7 +537,7 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
       try {
         if (tracksStock(record.b)) {
           const { id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews } = record;
-          const central = await sharedCall({ id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews });
+          const central = await sharedCall({ id, b, at, bill, amount, st, src, slot, pts, item, itemName, staff, qrViews, test: isTest(record) });
           setStock(record.b, central.items);
         }
         const backup = await uploadBackup(data, record);
@@ -702,9 +705,10 @@ export function mountSpinDesk(root, { who, user, canEdit, log, bar, ic }) {
     const active = document.activeElement;
     if (!alive || busy || document.visibilityState !== 'visible' || document.querySelector('.spd__sheet,.spq,.spw') ||
       (active && /INPUT|SELECT|TEXTAREA/.test(active.tagName) && root.contains(active))) return;
+    const seen = sharedState?.ver;
     await syncShared();
-    if (alive && !busy && !document.querySelector('.spd__sheet,.spq,.spw')) await refresh();
-  }, 20000) : 0;
+    if (alive && !busy && (!seen || seen !== sharedState?.ver) && !document.querySelector('.spd__sheet,.spq,.spw')) await refresh();
+  }, 3000) : 0;
   paint();
   if (!store.cloud || S()) {
     refresh().then(async () => {

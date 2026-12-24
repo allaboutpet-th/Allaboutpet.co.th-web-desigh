@@ -5,3 +5,4 @@ create index if not exists orders_at on orders (at);
 create table if not exists fails (ip text not null, at integer not null);
 create index if not exists fails_ip on fails (ip, at);
 create table if not exists copy (t text primary key, body text not null, at integer not null);
+create table if not exists spin (branch text primary key, body text not null, ver integer not null);
