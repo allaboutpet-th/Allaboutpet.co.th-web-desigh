@@ -13,6 +13,8 @@ const Q = {
 const SITES = ['https://allaboutpet.co.th', 'https://www.allaboutpet.co.th', 'https://awwwards-desigh.vercel.app'];
 const STATUS = ['awaiting-payment', 'cod', 'paid', 'shipped', 'done', 'cancelled', 'moved'];
 const HOUR = 36e5;
+const LIMIT = 500e6; // D1 free plan, per database
+const FINISHED = "status in ('done', 'cancelled', 'moved')";
 
 class Bad extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 const need = (ok, message, status) => { if (!ok) throw new Bad(message, status); };
@@ -233,6 +235,21 @@ export async function handle(request, env) {
       await staff(env, request, ip);
       const r = await env.DB.prepare('select * from orders order by at desc limit 300').all();
       return out({ rows: r.results.map(o => ({ ...view(o), key: undefined })) });
+    }
+    /* capacity: the back office warns near the limit, saves the reports, then removes finished orders only.
+       Members, wheel stock and open orders are never removed here. */
+    if (route === 'GET /staff/capacity') {
+      await staff(env, request, ip);
+      const size = (await env.DB.prepare('select 1').run()).meta.size_after;
+      const r = await env.DB.prepare(`select * from orders where ${FINISHED} order by at limit 1000`).all();
+      return out({ size, limit: LIMIT, finished: size >= LIMIT * 0.8 ? r.results.map(o => ({ ...view(o), key: undefined })) : [] });
+    }
+    if (route === 'POST /staff/purge') {
+      await staff(env, request, ip);
+      const nos = (await body())?.nos;
+      need(Array.isArray(nos) && nos.length >= 1 && nos.length <= 1000, 'ไม่มีรายการที่จะลบ');
+      const r = await env.DB.prepare(`delete from orders where ${FINISHED} and no in (select value from json_each(?1))`).bind(JSON.stringify(nos.map(String))).run();
+      return out({ ok: true, removed: r.meta.changes });
     }
     if (route === 'GET /spin') return out(await spinView(env, url.searchParams.get('v')));
     if (route === 'POST /spin') {

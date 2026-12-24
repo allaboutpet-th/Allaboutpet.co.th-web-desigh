@@ -22,7 +22,7 @@ import { mountHeroAdmin } from './heroAdmin.js';
 import { mountEventAdmin } from './eventAdmin.js';
 import { mountPayAdmin } from './payAdmin.js';
 import { lineOrders } from './lineOrders.js';
-import { paintReportBackup, backupDue } from './reportBackup.js';
+import { checkCapacity } from './reportBackup.js';
 import { needsStoreCode, keepStoreCode } from './backupAdmin.js';
 import { mountMembers } from './memberAdmin.js';
 import { kget, kset, kdel, remembered, setRemember } from './keep.js';
@@ -146,6 +146,7 @@ export function mountAdmin(app, tab = 'dash') {
     ro = new ResizeObserver(() => { clearTimeout(ro._t); ro._t = setTimeout(() => app.querySelectorAll('[data-chart]').forEach(drawChart), 120); });
     ro.observe(app.querySelector('#admMain'));
     view();
+    if (can('report')) checkCapacity(app.querySelector('#adm'), { done: msg => did('report', msg), make: fullReport });
   }
   const M = () => app.querySelector('#admMain');
   function view() {
@@ -268,7 +269,7 @@ export function mountAdmin(app, tab = 'dash') {
     charts.top = { draw: hbars(top, baht), table: { head: ['สินค้า', 'ชิ้น', 'ยอดขาย'], rows: top.map(r => [r.l, r.s, baht(r.v)]) } };
     charts.hrs = { draw: cols(hrs, i => String(i % 24).padStart(2, '0') + ':00', v => `${num(v)} ออเดอร์`), table: { head: ['ชั่วโมง', 'ออเดอร์'], rows: hrs.map((v, i) => [String(i).padStart(2, '0') + ':00', num(v)]) } };
     charts.store = { draw: hbars(storeRows, baht), table: { head: ['สาขา', 'ออเดอร์', 'ยอดขาย'], rows: storeRows.map(r => [r.l, r.s, baht(r.v)]) } };
-    M().innerHTML = bar('ภาพรวม', `<div class="adm__tools"><button type="button" class="abtn y" data-go="report">${ic('M12 3v12M7 10l5 5 5-5M4 21h16')}Excel</button></div>`) + (can('report') && backupDue() ? '<p class="pya__why"><a href="#admin-report">ครบกำหนดสำรองรายงานประจำเดือน กดที่นี่</a></p>' : '') + rangeBar(w) + `
+    M().innerHTML = bar('ภาพรวม', `<div class="adm__tools"><button type="button" class="abtn y" data-go="report">${ic('M12 3v12M7 10l5 5 5-5M4 21h16')}Excel</button></div>`) + rangeBar(w) + `
       <div class="kpis">
         <div class="kpi big"><span>ยอดขายสุทธิ</span><b class="disp">${baht(Math.round(m.rev))}</b>${cmp ? delta(m.rev, p.rev) : ''}</div>
         <div class="kpi"><span>ออเดอร์</span><b class="disp">${num(m.n)}</b>${cmp ? delta(m.n, p.n) : ''}</div>
@@ -1186,17 +1187,8 @@ export function mountAdmin(app, tab = 'dash') {
         <section class="acard rep__go"><header class="acard__hd"><div><h2>3. ดาวน์โหลด</h2><p>ไฟล์ .xlsx เปิดได้ใน Excel, Google Sheets, Numbers</p></div></header>
           <button type="button" class="abtn y big" id="rGo">${ic('M12 3v12M7 10l5 5 5-5M4 21h16')}ดาวน์โหลดรายงาน Excel</button>
           </section>
-        <section class="acard" id="rBk"></section>
       </div>`;
     wire();
-    paintReportBackup(M().querySelector('#rBk'), { done: msg => did('report', msg), make: async () => {
-      await loadLines();
-      const all = data(), day = iso(Date.now()), from0 = iso(oldest(all) || Date.now());
-      const sheets = buildSheets(all, new Set(SH.map(x => x[0])), from0, day);
-      sheets.push({ name: 'ออเดอร์ LINE', title: 'ออเดอร์ LINE', sub: `ณ ${new Date().toLocaleString('th-TH')}`, cols: [13, 17, 22, 14, 18, 16, 8, 12], head: ['เลขที่', 'วันเวลา', 'ลูกค้า', 'เบอร์', 'สถานะ', 'ช่องทาง', 'ชิ้น', 'รวม'],
-        rows: lineRows.map(o => [o.no, { v: o.at, f: 'date' }, o.name || '', o.phone || '', o.label, o.how === 'pick' ? 'รับที่ร้าน' : 'ส่งถึงบ้าน', { v: o.units, f: 'int' }, { v: o.total, f: 'money' }]) });
-      return xlsx(sheets);
-    } });
     const pv = () => { const l = pick(), m = metrics(l); M().querySelector('#rPv').innerHTML = `<b>${num(l.length)}</b> ออเดอร์ · ยอดขายสุทธิ <b>${baht(m.rev)}</b> · ยกเลิก ${num(l.length - m.n)}`; };
     pv();
     M().querySelectorAll('[data-s]').forEach(c => c.onchange = () => { const s = new Set([...M().querySelectorAll('[data-s]:checked')].map(x => x.dataset.s)); st.sheets = s; M().querySelector('#rGo').disabled = !s.size; });
@@ -1205,6 +1197,14 @@ export function mountAdmin(app, tab = 'dash') {
       const blob = xlsx(buildSheets(l, s, f, t)); download(blob, `ALLABOUTPET-report-${f}_${t}.xlsx`);
       did('report', `ดาวน์โหลดรายงาน Excel ${from} ถึง ${to} (${num(l.length)} ออเดอร์)`);
     };
+  }
+  /* every sheet, all dates, plus the full detail of the orders about to be removed */
+  async function fullReport(removing) {
+    await loadLines();
+    const all = data(), sheets = buildSheets(all, new Set(['sum', 'ord', 'line', 'prod', 'stk', 'lot', 'mov', 'cus', 'pro']), iso(oldest(all)), iso(Date.now()));
+    sheets.push({ name: 'ออเดอร์ที่จะลบ', title: 'ออเดอร์ที่จะลบออกจากฐานข้อมูล', sub: `ณ ${new Date().toLocaleString('th-TH')}`, cols: [13, 17, 14, 22, 14, 12, 12, 40, 50, 12], head: ['เลขที่', 'วันเวลา', 'สถานะ', 'ลูกค้า', 'เบอร์', 'ช่องทาง', 'สาขา', 'ที่อยู่', 'สินค้า', 'รวม'],
+      rows: removing.map(o => [o.no, { v: o.at, f: 'date' }, o.status, o.name || '', o.phone || '', o.how === 'pick' ? 'รับที่ร้าน' : 'ส่งถึงบ้าน', o.store || '', `${o.addr || ''} ${o.zip || ''}`.trim(), o.items.map(i => `${i.name} ${i.label} ×${i.q}`).join(', '), { v: o.total, f: 'money' }]) });
+    return xlsx(sheets);
   }
   function buildSheets(l, sel, f, t) {
     const ok = live(l), m = metrics(l), sub = `ช่วง ${f} ถึง ${t} · ดาวน์โหลด ${new Date().toLocaleString('th-TH')}`, out = [];
