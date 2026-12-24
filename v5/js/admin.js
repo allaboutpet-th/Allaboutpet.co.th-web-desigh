@@ -21,6 +21,7 @@ import { mountBanners } from './bannerAdmin.js';
 import { mountHeroAdmin } from './heroAdmin.js';
 import { mountEventAdmin } from './eventAdmin.js';
 import { mountPayAdmin } from './payAdmin.js';
+import { needsStoreCode, keepStoreCode } from './backupAdmin.js';
 import { mountMembers } from './memberAdmin.js';
 import { kget, kset, kdel, remembered, setRemember } from './keep.js';
 import { store as spinStore } from './spinStore.js';
@@ -83,6 +84,7 @@ export function mountAdmin(app, tab = 'dash') {
       <form class="adg__card" id="adgF" novalidate autocomplete="off">
         <p class="adg__k disp">STAFF ONLY · หลังร้าน</p><h1 class="adg__h disp">BACK<br>OFFICE</h1>
         <label for="adgU">ชื่อผู้ใช้พนักงาน</label><input id="adgU" name="u" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="เช่น admin">
+        ${needsStoreCode() ? '<label for="adgS">รหัสร้าน (ใส่ครั้งแรกครั้งเดียว ไม่มีให้เว้นว่าง)</label><input id="adgS" type="password" autocomplete="off">' : ''}
         <label for="adgP0">รหัส PIN 6 หลัก</label>
         <div class="adg__pin" id="adgPin" role="group" aria-label="รหัส PIN 6 หลัก">${Array.from({ length: 6 }, (_, i) => `<input id="adgP${i}" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="${i ? 'off' : 'one-time-code'}" aria-label="หลักที่ ${i + 1}">`).join('')}</div>
         <label class="adg__keep"><input type="checkbox" id="adgK"${remembered() ? ' checked' : ''}> <span>จำเครื่องนี้ไว้ 30 วัน <small>ไม่ต้องใส่ PIN ใหม่ทุกครั้ง · เครื่องที่ใช้ร่วมกับคนอื่นไม่ควรติ๊ก</small></span></label>
@@ -115,6 +117,7 @@ export function mountAdmin(app, tab = 'dash') {
       }
       if (!s.on) { err.textContent = 'บัญชีนี้ถูกปิดใช้งาน ติดต่อผู้จัดการร้าน'; logAct({ u: name, name: s.name, t: 'auth', msg: 'พยายามเข้าสู่ระบบด้วยบัญชีที่ปิดอยู่', bad: true }); pins.forEach(p => p.value = ''); return; }
       sessionStorage.setItem('aap-admin-fail', 0);
+      keepStoreCode(app.querySelector('#adgS')?.value);
       setRemember(app.querySelector('#adgK').checked);
       kset(AK, JSON.stringify({ u: name, name: s.name, role: roleTh(s), exp: Date.now() + (remembered() ? 30 * 864e5 : 8 * 36e5) }));
       logAct({ u: name, name: s.name, t: 'auth', msg: 'เข้าสู่ระบบ', ok: true });
