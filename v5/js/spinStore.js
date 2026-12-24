@@ -192,6 +192,11 @@ export const store = {
     writeDraft({ ...draft, data, prepared: true });
     return data;
   },
+  /* a points spin still waiting for its scan: nothing has been saved or sent yet, so dropping it leaves no trace */
+  discardDeskSpin(id) {
+    if (draftFor(id)?.data.records.find(r => r.id === id)?.st !== 'pts') throw new Error('ยกเลิกได้เฉพาะรายการที่ยังรอสแกน');
+    saveDrafts(deskDrafts().filter(row => row.id !== id));
+  },
   reopenSharedGift(id, items) {
     const draft = draftFor(id);
     const record = draft && findRec(draft.data, id);
