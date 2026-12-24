@@ -109,6 +109,91 @@ async function memberList(env) {
   return { at: m.at, counts, rows };
 }
 
+/* ---------- the 12.12 wheel's central stock ----------
+   Same contract as the site's /api/spin-shared (which kept it in a private GitHub repo), here in D1 so desks can ask every
+   few seconds. Open like before: no unlock code, prize stock and spin results only, never customer contacts.
+   The first request copies the old central stock across. */
+const BRANCHES = ['chula', 'ekkamai', 'ramintra', 'fashion'];
+const OLD_SPIN = 'https://awwwards-desigh.vercel.app/api/spin-shared';
+const id64 = v => typeof v === 'string' && /^[a-z0-9_-]{1,64}$/i.test(v);
+const count = v => Number.isSafeInteger(v) && v >= 0 && v <= 9999;
+
+function spinRecord(r) {
+  if (!r || !id64(r.id) || !BRANCHES.includes(r.b) || !Number.isSafeInteger(r.at) || r.at < 0 || !['done', 'pts-ok'].includes(r.st)) return null;
+  const s = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  return { id: r.id, b: r.b, at: r.at, st: r.st, src: r.src === 'web' ? 'web' : 'desk', bill: s(r.bill, 40),
+    amount: Number.isFinite(r.amount) && r.amount >= 0 ? r.amount : null, pts: Number.isInteger(r.pts) && r.pts > 0 && r.pts <= 3 ? r.pts : null,
+    slot: s(r.slot, 64), item: id64(r.item) ? r.item : null, itemName: s(r.itemName, 80), staff: s(r.staff, 40), qrViews: count(r.qrViews) ? r.qrViews : 0 };
+}
+function spinItems(items) {
+  if (!Array.isArray(items) || !items.length || items.length > 60) return null;
+  const out = [];
+  for (const i of items) {
+    if (!i || !id64(i.id) || typeof i.name !== 'string' || !i.name.trim() || i.name.length > 80 || !/^[a-z0-9_-]{1,20}$/i.test(i.tier) || !count(i.remaining)) return null;
+    out.push({ id: i.id, name: i.name.trim(), emoji: typeof i.emoji === 'string' ? i.emoji.slice(0, 8) : '', tier: i.tier,
+      remaining: i.remaining, original: count(i.original) ? i.original : i.remaining, ...(i.active === false && { active: false }), ...(i.archived === true && { archived: true }) });
+  }
+  return new Set(out.map(i => i.id)).size === out.length ? out : null;
+}
+const operation = r => r.st === 'done' ? 'gift:' + r.item : 'points:' + r.pts;
+const addBranch = (env, b, state) => env.DB.prepare('insert into spin (branch, body, ver) values (?1, ?2, 1) on conflict (branch) do nothing').bind(b, JSON.stringify(state)).run();
+
+async function spinRows(env) {
+  const read = async () => (await env.DB.prepare('select * from spin').all()).results;
+  let rows = await read();
+  if (rows.some(r => r.branch === '_seeded')) return rows;
+  const res = await fetch(OLD_SPIN, { signal: AbortSignal.timeout(20000) }).catch(() => null);
+  const old = res?.ok ? await res.json().catch(() => null) : null;
+  need(old?.enabled && old.stock && Array.isArray(old.records), 'ย้ายสต็อกกลางยังไม่สำเร็จ ลองใหม่อีกครั้ง', 503);
+  for (const b of BRANCHES) {
+    if (!old.stock[b]) continue;
+    const records = old.records.filter(r => r.b === b);
+    await addBranch(env, b, { items: old.stock[b], records, applied: Object.fromEntries(records.map(r => [r.id, operation(r)])) });
+  }
+  await addBranch(env, '_seeded', {});
+  return read();
+}
+
+async function spinView(env, known) {
+  const rows = await spinRows(env), ver = rows.reduce((a, r) => a + r.ver, 0);
+  if (String(ver) === known) return { same: true };
+  const state = Object.fromEntries(rows.map(r => [r.branch, JSON.parse(r.body)]));
+  const stock = Object.fromEntries(BRANCHES.map(b => [b, state[b]?.items || null]));
+  const records = BRANCHES.flatMap(b => state[b]?.records || []).sort((a, b) => b.at - a.at).slice(0, 300);
+  return { enabled: true, canWrite: true, open: true, archiveAvailable: true, ver, stock, items: stock.fashion || [], records };
+}
+
+/* [body, status] */
+async function spinWrite(env, body) {
+  await spinRows(env);
+  if (body?.init) {
+    const items = spinItems(body.init.items);
+    need(BRANCHES.includes(body.init.branch) && items, 'รายการของรางวัลไม่ถูกต้อง');
+    const r = await addBranch(env, body.init.branch, { items, records: [], applied: {} });
+    return r.meta.changes ? [{ ok: true, items }] : [{ error: 'สาขานี้มีสต็อกกลางแล้ว' }, 409];
+  }
+  const rec = spinRecord(body?.record);
+  need(rec && (rec.st === 'done' ? rec.item : rec.pts), 'ข้อมูลผลหมุนไม่ครบ');
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await env.DB.prepare('select * from spin where branch = ?1').bind(rec.b).first();
+    if (!row) return [{ code: 'no_stock', error: 'สาขานี้ยังไม่ได้ตั้งสต็อกกลาง' }, 409];
+    const state = JSON.parse(row.body);
+    if (Object.hasOwn(state.applied, rec.id)) return state.applied[rec.id] === operation(rec) ? [{ ok: true, items: state.items, duplicate: true }] : [{ error: 'รายการนี้บันทึกผลอื่นไว้แล้ว' }, 409];
+    if (rec.st === 'done') {
+      const item = state.items.find(p => p.id === rec.item);
+      if (!item || item.archived || item.active === false || !(item.remaining > 0)) return [{ code: 'sold_out', items: state.items, error: 'ของรางวัลหมดแล้ว กรุณาเลือกใหม่' }, 409];
+      item.remaining--;
+      rec.itemName = item.name;
+    }
+    state.records = [rec, ...state.records].sort((a, b) => b.at - a.at).slice(0, 300);
+    state.applied[rec.id] = operation(rec);
+    // only if nobody else wrote in between
+    const r = await env.DB.prepare('update spin set body = ?2, ver = ver + 1 where branch = ?1 and ver = ?3').bind(rec.b, JSON.stringify(state), row.ver).run();
+    if (r.meta.changes) return [{ ok: true, items: state.items }];
+  }
+  return [{ error: 'มีการอัปเดตพร้อมกัน กรุณาส่งรายการเดิมอีกครั้ง' }, 503];
+}
+
 async function staff(env, request, ip) {
   const code = env.STAFF_CODE;
   need(code && code.length >= 8, 'ยังไม่ได้ตั้ง STAFF_CODE ใน Cloudflare', 503);
@@ -146,6 +231,11 @@ export async function handle(request, env) {
       await staff(env, request, ip);
       const r = await env.DB.prepare('select * from orders order by at desc limit 300').all();
       return out({ rows: r.results.map(o => ({ ...view(o), key: undefined })) });
+    }
+    if (route === 'GET /spin') return out(await spinView(env, url.searchParams.get('v')));
+    if (route === 'POST /spin') {
+      need(SITES.includes(origin), 'not found', 404);
+      return out(...await spinWrite(env, await body()));
     }
     if (route === 'POST /import') return out(await importCopy(env, request));
     if (route === 'GET /staff/members') { await staff(env, request, ip); return out(await memberList(env)); }

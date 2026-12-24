@@ -118,6 +118,8 @@ export default async function handler(req, res) {
     return send(res, 405, { error: 'คำขอไม่ถูกต้อง' });
   }
 
+  // the central stock now lives in the Cloudflare Worker (cloudflare/worker.js); this stays readable so it can be copied once
+  if (req.method === 'POST') return send(res, 409, { error: 'สต็อกกลางย้ายที่แล้ว กรุณารีเฟรชหน้านี้' });
   const init = req.method === 'POST' && req.body?.init ? req.body.init : null;
   const record = req.method === 'POST' && !init ? summary(req.body?.record) : null;
   if (req.method === 'POST' && !init && (!record ||
