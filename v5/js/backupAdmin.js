@@ -8,6 +8,7 @@ const TH = { 'awaiting-payment': 'รอชำระ', cod: 'เก็บเง�
 const when = t => new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const saved = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
 /* the login screen offers the store code once per device, so staff never meet a second prompt afterwards */
+export const storeCode = () => (FALLBACK ? saved() : '');
 export const needsStoreCode = () => !!FALLBACK && !saved();
 export const keepStoreCode = v => { if (!v) return; try { localStorage.setItem(KEY, v); } catch {} at = 0; err = ''; };
 let rows = null, err = '', at = 0, redraw = () => {}; // redraw: the newest section, the page repaints often

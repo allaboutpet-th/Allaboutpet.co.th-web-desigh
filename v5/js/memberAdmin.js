@@ -4,6 +4,13 @@
    Importing the same file again only updates the members, so it can be repeated right before the switch. */
 import { cloud, rpc, token, store } from './spinStore.js';
 import { esc, toast } from './main.js';
+import { SUPABASE, FALLBACK } from './spinConfig.js';
+import { backupApi } from './backup.js';
+import { storeCode, keepStoreCode } from './backupAdmin.js';
+
+/* is Supabase refusing everything (over quota / paused)? only then does the Cloudflare copy stand in */
+const isDown = () => fetch(`${SUPABASE.url}/rest/v1/shop_pack?select=product_id&limit=1`, { headers: { apikey: SUPABASE.key }, signal: AbortSignal.timeout(8000) })
+  .then(r => [402, 503, 540].includes(r.status), () => false);
 
 export const OLD_SITE = 'https://all-about-pet.onrender.com';
 const LABEL = { all: 'สมาชิกทั้งหมด', form: 'กรอกแบบฟอร์ม', google: 'Google', line: 'LINE', other: 'อื่น ๆ', test: 'สมาชิกทดลอง' };
@@ -13,10 +20,18 @@ const num = n => Number(n || 0).toLocaleString('th-TH');
 
 export function mountMembers(root) {
   if (!root) return;
-  let data = null, err = '', f = 'all', q = '', busy = false, last = null;
+  let data = null, err = '', f = 'all', q = '', busy = false, last = null, spare = false;
   const $ = s => root.querySelector(s);
 
+  async function fromCopy() {
+    spare = true;
+    const code = storeCode(); if (!code) { data = null; err = ''; return draw(); }
+    try { data = await backupApi('/staff/members', { code }); err = ''; } catch (e) { data = null; err = e.message; }
+    if (root.isConnected) draw();
+  }
   async function load() {
+    if (FALLBACK && cloud && await isDown()) return fromCopy();
+    spare = false;
     if (!token()) return draw();
     try { data = await rpc('shop_members_list', { p_token: token().token }); err = ''; }
     catch (e) { err = /shop_members_list/.test(e.message) ? 'ยังไม่ได้รัน SQL 20261221000000_members.sql ใน Supabase' : e.message; data = null; }
@@ -40,9 +55,32 @@ export function mountMembers(root) {
     </details>`;
   }
 
+  function table() {
+    const l = shown();
+    return `
+      <div class="mba__chips" role="group" aria-label="กรองตามช่องทางสมัคร">${Object.keys(LABEL).map(k => `<button type="button" data-f="${k}" aria-pressed="${f === k}" style="--c:${COLOR[k]}">${LABEL[k]}<b>${num(count(k))}</b></button>`).join('')}</div>
+      <div class="ofil"><label class="sr" for="mbaQ">ค้นหาสมาชิก</label><input id="mbaQ" type="search" placeholder="ค้นหาชื่อ เบอร์ อีเมล" value="${esc(q)}" autocomplete="off"></div>
+      <div class="mba__tbl"><table><thead><tr><th>ชื่อสมาชิก</th><th>โทรศัพท์</th><th>ช่องทาง</th><th>สมัครเมื่อ</th><th>แต้ม</th><th>LINE</th></tr></thead><tbody>
+        ${l.length ? l.map(r => `<tr><td><b>${esc(r.name || '—')}</b>${r.email ? `<small>${esc(r.email)}</small>` : ''}</td><td>${esc(r.phone || '—')}</td><td><i class="mba__ch" style="--c:${COLOR[r.channel] || '#eee'}">${LABEL[r.channel] || r.channel}</i></td><td>${when(r.joined)}</td><td>${num(r.points)}</td><td>${r.line ? `ผูกแล้ว${r.card != null ? ` · บัตร ${num(r.card)}` : ''}` : '—'}</td></tr>`).join('')
+          : `<tr><td colspan="6" class="mba__none">${data.rows.length ? 'ไม่พบสมาชิก' : 'ยังไม่มีสมาชิก'}</td></tr>`}
+      </tbody></table></div>`;
+  }
+  function wireTable() {
+    root.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { f = b.dataset.f; draw(); });
+    const qi = $('#mbaQ'); if (qi) qi.oninput = () => { q = qi.value; const p = qi.selectionStart; draw(); const n = $('#mbaQ'); n.focus(); n.setSelectionRange(p, p); };
+    const re = $('#mbaRe'); if (re) re.onclick = load;
+  }
+
   function draw() {
     const head = '<div class="mba__head"><h2>สมาชิก</h2>' + (data ? '<button type="button" class="abtn" id="mbaRe">รีเฟรช</button>' : '') + '</div>';
     if (!cloud) { root.innerHTML = head + '<p class="mba__why">ยังไม่ได้เชื่อม Supabase (ใส่ key ใน js/spinConfig.js)</p>'; return; }
+    if (spare) {
+      root.innerHTML = head + `<p class="mba__why">ระบบหลักใช้ไม่ได้ กำลังแสดง<b>สำเนาสำรอง</b>${data ? ` เมื่อ ${when(data.at)}` : ''} ดูได้อย่างเดียว</p>` +
+        (err ? `<p class="mba__why" role="alert">${esc(err)}</p>` : '') +
+        (!storeCode() || err ? `<form class="pya__pin" id="mbaCodeF"><input id="mbaCode" type="password" autocomplete="off" aria-label="รหัสร้าน" placeholder="รหัสร้าน" required><button class="abtn y">เปิดดู</button></form>` : data ? table() : '<p class="mba__why">กำลังโหลดสมาชิก…</p>');
+      const cf = $('#mbaCodeF'); if (cf) cf.onsubmit = e => { e.preventDefault(); keepStoreCode($('#mbaCode').value); fromCopy(); };
+      return wireTable();
+    }
     if (!token() || token().role !== 'manager') {
       root.innerHTML = head + `<form class="pya__pin" id="mbaPin"><p>${token() ? 'ข้อมูลสมาชิกต้องใช้ PIN ผู้จัดการ' : 'ใส่ PIN ผู้จัดการเพื่อดูและนำเข้าสมาชิก'}</p>
         <input id="mbaPinI" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN ผู้จัดการ" placeholder="PIN"><button class="abtn y">ปลดล็อก</button><p class="adg__err" id="mbaPinE" role="alert"></p></form>`;
@@ -51,17 +89,8 @@ export function mountMembers(root) {
         catch (er) { $('#mbaPinE').textContent = er.message; } };
       return;
     }
-    const l = shown();
-    root.innerHTML = head + (err ? `<p class="mba__why" role="alert">${esc(err)}</p>` : '') + (!data ? (err ? '' : '<p class="mba__why">กำลังโหลดสมาชิก…</p>') : `
-      <div class="mba__chips" role="group" aria-label="กรองตามช่องทางสมัคร">${Object.keys(LABEL).map(k => `<button type="button" data-f="${k}" aria-pressed="${f === k}" style="--c:${COLOR[k]}">${LABEL[k]}<b>${num(count(k))}</b></button>`).join('')}</div>
-      <div class="ofil"><label class="sr" for="mbaQ">ค้นหาสมาชิก</label><input id="mbaQ" type="search" placeholder="ค้นหาชื่อ เบอร์ อีเมล" value="${esc(q)}" autocomplete="off"></div>
-      <div class="mba__tbl"><table><thead><tr><th>ชื่อสมาชิก</th><th>โทรศัพท์</th><th>ช่องทาง</th><th>สมัครเมื่อ</th><th>แต้ม</th><th>LINE</th></tr></thead><tbody>
-        ${l.length ? l.map(r => `<tr><td><b>${esc(r.name || '—')}</b>${r.email ? `<small>${esc(r.email)}</small>` : ''}</td><td>${esc(r.phone || '—')}</td><td><i class="mba__ch" style="--c:${COLOR[r.channel] || '#eee'}">${LABEL[r.channel] || r.channel}</i></td><td>${when(r.joined)}</td><td>${num(r.points)}</td><td>${r.line ? `ผูกแล้ว${r.card != null ? ` · บัตร ${num(r.card)}` : ''}` : '—'}</td></tr>`).join('')
-          : `<tr><td colspan="6" class="mba__none">${data.rows.length ? 'ไม่พบสมาชิก' : 'ยังไม่มีสมาชิก นำเข้าจากเว็บเก่าด้านล่าง'}</td></tr>`}
-      </tbody></table></div>`) + importBox();
-    root.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { f = b.dataset.f; draw(); });
-    const qi = $('#mbaQ'); if (qi) qi.oninput = () => { q = qi.value; const p = qi.selectionStart; draw(); const n = $('#mbaQ'); n.focus(); n.setSelectionRange(p, p); };
-    const re = $('#mbaRe'); if (re) re.onclick = load;
+    root.innerHTML = head + (err ? `<p class="mba__why" role="alert">${esc(err)}</p>` : '') + (!data ? (err ? '' : '<p class="mba__why">กำลังโหลดสมาชิก…</p>') : table()) + importBox();
+    wireTable();
     $('#mbaGo').onclick = async () => {
       const file = $('#mbaF').files[0]; if (!file) return toast('เลือกไฟล์สมาชิกจากเว็บเก่าก่อน');
       if (file.size > 8e6) return toast('ไฟล์ใหญ่เกินไป');

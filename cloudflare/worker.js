@@ -77,6 +77,38 @@ async function createOrder(env, body, ip) {
   throw new Bad('สร้างเลขออเดอร์ไม่สำเร็จ ลองอีกครั้ง', 503);
 }
 
+const PARTS = ['members', 'passwords', 'social', 'line', 'points'];
+
+/* one-off copy pushed by the database itself (pg_net), open only while IMPORT_HASH (sha-256 of a token the database made for itself) exists */
+async function importCopy(env, request) {
+  const sent = (request.headers.get('Authorization') || '').replace('Bearer ', '');
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sent)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  need(env.IMPORT_HASH && hash === env.IMPORT_HASH, 'not found', 404);
+  const t = await request.text();
+  need(t.length < 5e6, 'too big', 413);
+  const b = JSON.parse(t);
+  need(PARTS.every(k => Array.isArray(b?.[k])) && b.members.length, 'bad copy');
+  for (const k of PARTS) await env.DB.prepare('insert into copy (t, body, at) values (?1, ?2, ?3) on conflict (t) do update set body = ?2, at = ?3').bind(k, JSON.stringify(b[k]), Date.now()).run();
+  return { ok: true, members: b.members.length };
+}
+
+/* what the members page shows: never the password hashes or sign-in keys, which have no way out of here */
+async function memberList(env) {
+  const part = async k => await env.DB.prepare('select body, at from copy where t = ?1').bind(k).first();
+  const m = await part('members');
+  need(m, 'ยังไม่มีสำเนาสมาชิก', 404);
+  const [line, points, pass] = await Promise.all(['line', 'points', 'passwords'].map(async k => JSON.parse((await part(k))?.body || '[]')));
+  const all = JSON.parse(m.body), rows = all.filter(x => x.status !== 'archived').map(x => {
+    const l = line.find(y => y.member_id === x.id), p = points.filter(y => y.member_id === x.id);
+    return { name: x.name, username: x.username, phone: x.phone, email: x.email, channel: x.status === 'test' ? 'test' : x.channel,
+      joined: x.joined_at, points: p.length ? p.reduce((a, y) => a + y.delta, 0) : x.base_points,
+      line: !!l?.subject, card: l?.card_points ?? null, password: pass.some(y => y.member_id === x.id) };
+  }).sort((a, b) => String(b.joined).localeCompare(String(a.joined)));
+  const counts = Object.fromEntries(['form', 'google', 'line', 'other'].map(c => [c, all.filter(x => x.status === 'active' && x.channel === c).length]));
+  for (const s of ['test', 'archived']) counts[s] = all.filter(x => x.status === s).length;
+  return { at: m.at, counts, rows };
+}
+
 async function staff(env, request, ip) {
   const code = env.STAFF_CODE;
   need(code && code.length >= 8, 'ยังไม่ได้ตั้ง STAFF_CODE ใน Cloudflare', 503);
@@ -115,6 +147,8 @@ export async function handle(request, env) {
       const r = await env.DB.prepare('select * from orders order by at desc limit 300').all();
       return out({ rows: r.results.map(o => ({ ...view(o), key: undefined })) });
     }
+    if (route === 'POST /import') return out(await importCopy(env, request));
+    if (route === 'GET /staff/members') { await staff(env, request, ip); return out(await memberList(env)); }
     if (route === 'POST /staff/status') {
       await staff(env, request, ip);
       const b = await body();
