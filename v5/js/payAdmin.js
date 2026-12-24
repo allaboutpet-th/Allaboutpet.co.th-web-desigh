@@ -2,6 +2,7 @@
    Staff unlock with their PIN (same as the 12.12 desk). The list refreshes every 15 s.
    Slips the system could not confirm wait in "รอตรวจสลิป": check the slip in LINE OA Manager, then "ยืนยันรับเงิน".
    Managers also publish prices here: checkout charges what shop_prices says, not what this browser shows. */
+import { paintBackup } from './backupAdmin.js';
 import { cloud, rpc, token, store } from './spinStore.js';
 import { SUPABASE } from './spinConfig.js';
 import { PRODUCTS, baht } from './data.js';
@@ -75,12 +76,14 @@ export function mountPayAdmin(M, o) {
     if (!cloud) { M().innerHTML = head + '<div id="payRoot"><p class="pya__empty">ยังไม่ได้เชื่อม Supabase (ใส่ key ใน js/spinConfig.js) ออเดอร์ที่ชำระผ่าน LINE จะแสดงที่นี่</p></div>'; return; }
     if (!token()) {
       M().innerHTML = head + `<div id="payRoot"><form class="pya__pin" id="payPin"><p>ใส่ PIN พนักงานเพื่อดูออเดอร์ที่ชำระผ่าน LINE</p>
-        <input id="payPinI" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN พนักงาน" placeholder="PIN"><button class="abtn y">ปลดล็อก</button><p class="adg__err" id="payPinE" role="alert"></p></form></div>`;
+        <input id="payPinI" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN พนักงาน" placeholder="PIN"><button class="abtn y">ปลดล็อก</button><p class="adg__err" id="payPinE" role="alert"></p></form></div><div id="bkRoot"></div>`;
+      paintBackup(M().querySelector('#bkRoot'));
       M().querySelector('#payPin').onsubmit = async e => { e.preventDefault(); const v = M().querySelector('#payPinI').value.trim(); if (!v) return;
         try { await store.login(v); toast('ปลดล็อกแล้ว'); rows = null; draw(); load(); loadPrices(); } catch (er) { M().querySelector('#payPinE').textContent = er.message; } };
       return;
     }
-    M().innerHTML = head + `<div id="payRoot">${err ? `<p class="pya__why" role="alert">${esc(err)}</p>` : ''}${rows ? list() : '<p class="pya__empty">กำลังโหลดออเดอร์…</p>'}${priceBox()}</div>`;
+    M().innerHTML = head + `<div id="payRoot">${err ? `<p class="pya__why" role="alert">${esc(err)}</p>` : ''}${rows ? list() : '<p class="pya__empty">กำลังโหลดออเดอร์…</p>'}${priceBox()}</div><div id="bkRoot"></div>`;
+    paintBackup(M().querySelector('#bkRoot'));
     const $ = s => M().querySelector(s);
     M().querySelectorAll('[data-f]').forEach(b => b.onclick = () => { f = b.dataset.f; draw(); });
     const qi = $('#payQ'); if (qi) qi.oninput = () => { q = qi.value; const p = qi.selectionStart; draw(); const n = $('#payQ'); n.focus(); n.setSelectionRange(p, p); };

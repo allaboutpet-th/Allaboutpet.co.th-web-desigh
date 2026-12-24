@@ -8,6 +8,9 @@ export const SUPABASE = {
   key: 'sb_publishable_0FT1qMMcjS-iaMZG_JKUSA_V5cZCDZp',
 };
 
+/* The Cloudflare copy used only while Supabase is over quota (cloudflare/README.md). Empty = no backup. */
+export const FALLBACK = 'https://aap-fallback.allaboutpet.workers.dev';
+
 /* Emergency switch for when Supabase is down (e.g. its quota ran out): true = the 12.12 wheel runs in browser-only mode
    on each branch's desk device (#desk), like the demo, while the rest of the site keeps using Supabase. Customers can't
    spin online in this mode (nothing could stop repeat spins). Set back to false once Supabase answers again; records

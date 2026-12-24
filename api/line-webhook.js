@@ -30,6 +30,11 @@ function bill(o, site) {
 }
 
 async function onText(e, site) {
+  const spare = (e.message.text || '').match(/CF-\d{6}/i);
+  if (spare) { // taken by the Cloudflare backup: no automatic QR or slip check, a person answers
+    await reply(e.replyToken, `ได้รับออเดอร์ ${spare[0].toUpperCase()} แล้วค่ะ ร้านจะแจ้งยอดและช่องทางโอนในแชทนี้นะคะ`);
+    return tellStaff(`🟠 ออเดอร์สำรอง ${spare[0].toUpperCase()} รอแจ้งยอดในแชท (ดูที่ หลังร้าน → ออเดอร์ LINE)`);
+  }
   const m = (e.message.text || '').match(ORDER); if (!m) return;
   const o = await rpc('shop_line_link', { p_no: m[0].toUpperCase(), p_user: e.source.userId });
   if (!o) return reply(e.replyToken, `ไม่พบออเดอร์ ${m[0].toUpperCase()} ตรวจเลขออเดอร์อีกครั้งนะคะ`);

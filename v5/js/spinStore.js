@@ -21,6 +21,7 @@ export async function rpc(fn, args = {}) {
   if (!res.ok) {
     const e = new Error(body?.code === 'PGRST202' ? `ฐานข้อมูลยังไม่มีคำสั่ง ${fn} ให้ผู้ดูแลรัน SQL อัปเดตล่าสุดใน Supabase ก่อน` : body?.message || `ฐานข้อมูลตอบกลับผิดพลาด (${res.status})`);
     if (body?.code === '28000') { e.auth = true; kdel(TK); }
+    e.down = [402, 503, 540].includes(res.status); // over quota / paused: nothing was processed
     throw e;
   }
   return body;
