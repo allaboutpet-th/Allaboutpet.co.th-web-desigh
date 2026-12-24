@@ -10,7 +10,7 @@ const saved = () => { try { return localStorage.getItem(KEY) || ''; } catch { re
 /* the login screen offers the store code once per device, so staff never meet a second prompt afterwards */
 export const needsStoreCode = () => !!FALLBACK && !saved();
 export const keepStoreCode = v => { if (!v) return; try { localStorage.setItem(KEY, v); } catch {} at = 0; err = ''; };
-let rows = null, err = '', at = 0;
+let rows = null, err = '', at = 0, redraw = () => {}; // redraw: the newest section, the page repaints often
 
 export function paintBackup(root) {
   if (!root || !FALLBACK) return;
@@ -35,9 +35,10 @@ export function paintBackup(root) {
       catch (e) { toast(e.message); }
     });
   };
+  redraw = draw;
   draw();
   if (code && Date.now() - at > 14000) {
     at = Date.now();
-    backupApi('/staff/orders', { code }).then(d => { rows = d.rows; err = ''; }, e => { err = e.message; if (e.status === 401) rows = null; }).then(draw);
+    backupApi('/staff/orders', { code }).then(d => { rows = d.rows; err = ''; }, e => { err = e.message; if (e.status === 401) rows = null; }).then(() => redraw());
   }
 }
