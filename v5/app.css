@@ -3196,3 +3196,14 @@ body.menu-open.has-bar .hd{top:0}
 .mba__pick input{flex:1 1 220px;min-width:0;max-width:100%}
 .mba__note{color:#7A3B00;font-size:13.5px;margin:10px 0}
 .mba__ok{padding:10px 12px;background:#E3F7E8;border:1.5px solid #0B7A3B;font-weight:600;margin:0 0 14px}
+
+/* ออเดอร์: LINE orders are green wherever they appear */
+.osrc{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.osrc button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:var(--line);background:#fff;color:#000;font:800 15px/1 var(--th);cursor:pointer}
+.osrc button[aria-pressed=true]{background:#000;color:#fff}
+.osrc .osrc__line{background:#D9FBE3}
+.osrc .osrc__line[aria-pressed=true]{background:#06C755;color:#000;box-shadow:3px 3px 0 #000}
+.osrc b{padding:3px 7px;background:#fff;color:#000;border:1px solid #000;font-size:12px}
+.orow.orow--line{background:#D9FBE3;box-shadow:inset 8px 0 0 #06C755}
+.orow.orow--line:hover{background:#B8F4C9}
+.orow__no em.line{padding:2px 7px;background:#06C755;color:#000;border:1px solid #000;font-style:normal;font-size:11px;vertical-align:2px}

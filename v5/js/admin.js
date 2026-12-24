@@ -21,6 +21,7 @@ import { mountBanners } from './bannerAdmin.js';
 import { mountHeroAdmin } from './heroAdmin.js';
 import { mountEventAdmin } from './eventAdmin.js';
 import { mountPayAdmin } from './payAdmin.js';
+import { lineOrders } from './lineOrders.js';
 import { needsStoreCode, keepStoreCode } from './backupAdmin.js';
 import { mountMembers } from './memberAdmin.js';
 import { kget, kset, kdel, remembered, setRemember } from './keep.js';
@@ -45,7 +46,7 @@ const thDT = t => new Date(t).toLocaleString('th-TH', { day: 'numeric', month: '
 const nice = v => { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
 const short = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(Math.round(n));
 const pill = o => { const k = statusKey(o); return `<span class="ast ast--${k}"><i aria-hidden="true">${ST[k].ic}</i>${ST[k].short}</span>`; };
-const TABS = [['dash', 'ภาพรวม', 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z'], ['orders', 'ออเดอร์', 'M4 7h16M4 12h16M4 17h10'], ['pay', 'ออเดอร์ LINE', 'M4 5h16v11H9l-5 4zM8 10h8'], ['products', 'สินค้า', 'M6 3h12l2 5v13H4V8zM4 8h16M10 12h4'], ['stock', 'สต็อก', 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'], ['customers', 'ลูกค้าและสมาชิก', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6'], ['promos', 'โปรโมชั่น', 'M20 12l-8 8-9-9V3h8zM7.5 7.5h.01'], ['hero', 'หน้าแรก', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'], ['banners', 'แบนเนอร์', 'M3 5h18v11H3zM7 20h10M9 9l3 3 4-4'], ['events', 'กิจกรรม', 'M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4M15 8.5h.01'], ['spin', 'วงล้อ 12.12', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4'], ['report', 'รายงาน', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8'], ['staff', 'ทีมงาน', 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20a6 6 0 0 1 12 0M14 14.5a6 6 0 0 1 8 5.5']];
+const TABS = [['dash', 'ภาพรวม', 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z'], ['orders', 'ออเดอร์', 'M4 7h16M4 12h16M4 17h10'], ['products', 'สินค้า', 'M6 3h12l2 5v13H4V8zM4 8h16M10 12h4'], ['stock', 'สต็อก', 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'], ['customers', 'ลูกค้าและสมาชิก', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6'], ['promos', 'โปรโมชั่น', 'M20 12l-8 8-9-9V3h8zM7.5 7.5h.01'], ['hero', 'หน้าแรก', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'], ['banners', 'แบนเนอร์', 'M3 5h18v11H3zM7 20h10M9 9l3 3 4-4'], ['events', 'กิจกรรม', 'M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4M15 8.5h.01'], ['spin', 'วงล้อ 12.12', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4'], ['report', 'รายงาน', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8'], ['staff', 'ทีมงาน', 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20a6 6 0 0 1 12 0M14 14.5a6 6 0 0 1 8 5.5']];
 const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /* ---------- easter egg: 5 taps on the logo paw, then a warp into the back office ---------- */
@@ -72,7 +73,8 @@ function warp() {
 /* ---------- mount ---------- */
 export function mountAdmin(app, tab = 'dash') {
   document.body.classList.add('is-admin');
-  let st = { tab, rng: (() => { try { return JSON.parse(sessionStorage.getItem('aap-admin-rng')) || { k: '30' }; } catch { return { k: '30' }; } })(), q: '', f: 'all', more: 40, sq: '', sf: 'all', cq: '' }, drawer = null, ro = null, onKey = null;
+  let lineRows = [], lineAt = 0;
+  let st = { tab, src: 'all', lq: '', rng: (() => { try { return JSON.parse(sessionStorage.getItem('aap-admin-rng')) || { k: '30' }; } catch { return { k: '30' }; } })(), q: '', f: 'all', more: 40, sq: '', sf: 'all', cq: '' }, drawer = null, ro = null, onKey = null;
   const data = () => allOrders().filter(o => !o._demo).sort((a, b) => b.at - a.at);
   const oldest = l => l.length ? Math.min(...l.map(o => o.at)) : Date.now();
   const win = (l = data()) => resolve(st.rng, oldest(l));
@@ -143,6 +145,8 @@ export function mountAdmin(app, tab = 'dash') {
   const M = () => app.querySelector('#admMain');
   function view() {
     if (!session()) return gate();
+    /* ออเดอร์ LINE lives inside ออเดอร์ now; the old address opens that view */
+    if (st.tab === 'pay') { st.tab = 'orders'; st.src = 'line'; history.replaceState(null, '', '#admin-orders'); }
     if (!me()) { kdel(AK); toast('บัญชีนี้ถูกปิดใช้งาน เข้าสู่ระบบใหม่อีกครั้ง'); return gate(); }
     closeDrawer(true); closeEditor(true); closeSheet(true);
     /* a tab you have no right to open sends you to the first one you can */
@@ -152,7 +156,7 @@ export function mountAdmin(app, tab = 'dash') {
     app.querySelectorAll('.adm__nav a').forEach(a => a.classList.toggle('on', a.dataset.t === st.tab));
     app.querySelectorAll('.adm__nav a').forEach(a => a.toggleAttribute('aria-current', a.dataset.t === st.tab));
     spinOff?.(); spinOff = null;
-    ({ dash, orders, products, stock: stockV, customers, promos, banners: () => mountBanners(M, { canEdit: can('promos.edit'), sheet, closeSheet, bar, ic, log }), hero: () => mountHeroAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), pay: () => mountPayAdmin(M, { bar }), events: () => mountEventAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), spin: spinV, report, staff: staffV })[st.tab]?.();
+    ({ dash, orders, products, stock: stockV, customers, promos, banners: () => mountBanners(M, { canEdit: can('promos.edit'), sheet, closeSheet, bar, ic, log }), hero: () => mountHeroAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), events: () => mountEventAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), spin: spinV, report, staff: staffV })[st.tab]?.();
     M().scrollTop = 0; window.scrollTo(0, 0);
   }
 
@@ -284,22 +288,39 @@ export function mountAdmin(app, tab = 'dash') {
   function wireGo() { M().querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (b.dataset.sv) st.sv = b.dataset.sv; location.hash = 'admin-' + b.dataset.go; }); }
 
   /* ---------- orders ---------- */
+  /* LINE orders share the list, in green; the switch above the list shows them on their own */
+  const srcBar = () => `<div class="osrc" role="group" aria-label="แยกออเดอร์"><button type="button" data-src="all" aria-pressed="${st.src !== 'line'}">ออเดอร์ทั้งหมด</button><button type="button" class="osrc__line" data-src="line" aria-pressed="${st.src === 'line'}">ออเดอร์ LINE${lineRows.length ? `<b>${num(lineRows.filter(o => !['done', 'cancelled'].includes(o.k)).length)} ค้าง</b>` : ''}</button></div>`;
+  const wireSrc = () => { M().onclick = e => { const b = e.target.closest('[data-src]'); if (!b || st.tab !== 'orders') return; st.src = b.dataset.src; st.lq = ''; st.more = 40; view(); }; };
+  const lrow = o => `<button type="button" class="orow orow--line" data-line="${esc(o.no)}"><span class="orow__no">#${esc(o.no)} <em class="line">LINE</em></span><span class="orow__d">${thDT(o.at)}</span><span class="orow__c">${esc(o.name || '-')}<small>${o.how === 'pick' ? 'รับที่' + (STORES.find(s => s.id === o.store)?.th.replace('สาขา', '') || 'ร้าน') : 'ส่งถึงบ้าน'} · ${o.units} ชิ้น</small></span><b class="orow__t">${baht(o.total)}</b><span class="ast ast--${o.k}">${o.label}</span><span class="orow__go" aria-hidden="true">›</span></button>`;
+  const kOf = o => o.line ? o.k : statusKey(o);
+  async function loadLines() {
+    lineAt = Date.now();
+    const rows = await lineOrders();
+    if (JSON.stringify(rows) === JSON.stringify(lineRows)) return;
+    lineRows = rows;
+    /* redraw only if the list is what is on screen and nobody is in the middle of something */
+    if (st.tab === 'orders' && st.src !== 'line' && !drawer && M()?.querySelector('.osrc') && document.activeElement?.id !== 'oq') orders();
+  }
   const orow = o => `<button type="button" class="orow" data-no="${o.no}"><span class="orow__no">#${o.no}${o._demo ? '' : ' <em class="real">จริง</em>'}</span><span class="orow__d">${thDT(o.at)}</span><span class="orow__c">${esc(o.name || '-')}<small>${o.how === 'pick' ? 'รับที่' + (STORES.find(s => s.id === o.store)?.th.replace('สาขา', '') || 'ร้าน') : 'ส่งถึงบ้าน'} · ${o.items.reduce((a, i) => a + i.q, 0)} ชิ้น</small></span><b class="orow__t">${baht(o.total)}</b>${pill(o)}<span class="orow__go" aria-hidden="true">›</span></button>`;
   function wireRows() { wireGo(); M().querySelectorAll('.orow').forEach(b => b.onclick = () => openDrawer(b.dataset.no)); }
   function orders() {
-    const all = inW(data(), win()), q = st.q.trim().toLowerCase();
+    if (st.src === 'line') { mountPayAdmin(M, { bar: () => bar('ออเดอร์') + srcBar(), q: st.lq }); return wireSrc(); }
+    if (Date.now() - lineAt > 14000) loadLines();
+    const inLine = new Set(lineRows.map(o => o.no));
+    const all = [...inW(data(), win()).filter(o => !inLine.has(o.no)), ...inW(lineRows, win())].sort((a, b) => b.at - a.at), q = st.q.trim().toLowerCase();
     const groups = [['all', 'ทั้งหมด'], ['new', 'ใหม่'], ['packing', 'กำลังแพ็ก'], ['shipping', 'จัดส่ง'], ['ready', 'พร้อมรับ'], ['done', 'สำเร็จ'], ['cancelled', 'ยกเลิก']];
-    const cnt = k => k === 'all' ? all.length : all.filter(o => statusKey(o) === k).length;
-    let l = st.f === 'all' ? all : all.filter(o => statusKey(o) === st.f);
+    const cnt = k => k === 'all' ? all.length : all.filter(o => kOf(o) === k).length;
+    let l = st.f === 'all' ? all : all.filter(o => kOf(o) === st.f);
     if (q) l = l.filter(o => o.no.toLowerCase().includes(q) || (o.name || '').toLowerCase().includes(q) || (o.phone || o._who || '').includes(q.replace(/\D/g, '') || '¤'));
-    const toPack = l.filter(o => ['new', 'packing'].includes(statusKey(o)));
-    M().innerHTML = bar('ออเดอร์', `<div class="adm__tools"><button type="button" class="abtn" id="oPrint" ${toPack.length ? '' : 'disabled'} title="ใบแพ็กของออเดอร์ใหม่และกำลังแพ็กในรายการนี้">${ic('M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z')}พิมพ์ใบแพ็กที่รอแพ็ก (${toPack.length})</button></div>`) + rangeBar() + `
+    const toPack = l.filter(o => !o.line && ['new', 'packing'].includes(statusKey(o)));
+    M().innerHTML = bar('ออเดอร์', `<div class="adm__tools"><button type="button" class="abtn" id="oPrint" ${toPack.length ? '' : 'disabled'} title="ใบแพ็กของออเดอร์ใหม่และกำลังแพ็กในรายการนี้">${ic('M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z')}พิมพ์ใบแพ็กที่รอแพ็ก (${toPack.length})</button></div>`) + srcBar() + rangeBar() + `
       <div class="ofil"><label class="sr" for="oq">ค้นหาออเดอร์</label><input id="oq" type="search" placeholder="ค้นหาเลขออเดอร์ ชื่อ หรือเบอร์" value="${esc(st.q)}" autocomplete="off">
         <div class="chipsx" role="group" aria-label="กรองตามสถานะ">${groups.map(([k, lb]) => `<button type="button" data-f="${k}" aria-pressed="${st.f === k}">${lb}<b>${num(cnt(k))}</b></button>`).join('')}</div></div>
-      <p class="adm__cnt" aria-live="polite">${num(l.length)} ออเดอร์ · ยอดรวม ${baht(live(l).reduce((a, o) => a + o.total, 0))}</p>
-      <div class="orows orows--full"><div class="orows__hd" aria-hidden="true"><span>เลขที่</span><span>วันเวลา</span><span>ลูกค้า</span><span>ยอด</span><span>สถานะ</span></div>${l.slice(0, st.more).map(orow).join('') || '<p class="empty">ไม่พบออเดอร์ที่ตรงกับตัวกรอง</p>'}</div>
+      <p class="adm__cnt" aria-live="polite">${num(l.length)} ออเดอร์ · ยอดรวม ${baht(l.filter(o => kOf(o) !== 'cancelled').reduce((a, o) => a + o.total, 0))}</p>
+      <div class="orows orows--full"><div class="orows__hd" aria-hidden="true"><span>เลขที่</span><span>วันเวลา</span><span>ลูกค้า</span><span>ยอด</span><span>สถานะ</span></div>${l.slice(0, st.more).map(o => o.line ? lrow(o) : orow(o)).join('') || '<p class="empty">ไม่พบออเดอร์ที่ตรงกับตัวกรอง</p>'}</div>
       ${l.length > st.more ? `<button type="button" class="abtn more" id="oMore">แสดงเพิ่ม (${num(l.length - st.more)})</button>` : ''}`;
-    wire(); wireRows();
+    wire(); wireRows(); wireSrc();
+    M().querySelectorAll('[data-line]').forEach(b => b.onclick = () => { st.src = 'line'; st.lq = b.dataset.line; view(); });
     const qi = M().querySelector('#oq'); qi.oninput = () => { st.q = qi.value; st.more = 40; clearTimeout(qi._t); qi._t = setTimeout(() => { orders(); const n = M().querySelector('#oq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 220); };
     M().querySelectorAll('[data-f]').forEach(b => b.onclick = () => { st.f = b.dataset.f; st.more = 40; orders(); });
     M().querySelector('#oMore')?.addEventListener('click', () => { st.more += 60; orders(); });
@@ -1201,7 +1222,9 @@ export function mountAdmin(app, tab = 'dash') {
     return out;
   }
 
+  /* new LINE orders show up in the list by themselves */
+  const lineT = setInterval(() => { if (st.tab === 'orders' && st.src !== 'line' && !document.hidden && M()?.querySelector('.osrc')) loadLines(); }, 15000);
   if (session()) shell(); else gate();
   return { v: 'admin', setTab(t) { st.tab = t; if (!session()) return gate(); if (!app.querySelector('#adm')) shell(); else view(); },
-    destroy() { document.body.classList.remove('is-admin', 'ro-orders', 'ro-products', 'ro-stock', 'ro-promos'); ro?.disconnect(); closeDrawer(true); closeEditor(true); closeSheet(true); hideTip(); } };
+    destroy() { clearInterval(lineT); document.body.classList.remove('is-admin', 'ro-orders', 'ro-products', 'ro-stock', 'ro-promos'); ro?.disconnect(); closeDrawer(true); closeEditor(true); closeSheet(true); hideTip(); } };
 }

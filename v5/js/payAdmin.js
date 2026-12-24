@@ -16,9 +16,9 @@ const ST = {
 const NEXT = { 'awaiting-payment': [['paid', 'ยืนยันรับเงิน']], 'slip-check': [['paid', 'ยืนยันรับเงิน']], cod: [['shipped', 'ส่งแล้ว']], paid: [['shipped', 'ส่งแล้ว / พร้อมรับ']], shipped: [['done', 'ปิดออเดอร์']] };
 const when = t => new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/* opts: { bar } */
+/* opts: { bar, q: open with this order searched for } */
 export function mountPayAdmin(M, o) {
-  let rows = null, err = '', f = 'open', q = '', timer = null, prices = null, busy = false;
+  let rows = null, err = '', f = o.q ? 'all' : 'open', q = o.q || '', timer = null, prices = null, busy = false;
   const open = r => ['awaiting-payment', 'slip-check', 'cod', 'paid'].includes(r.status);
 
   async function load() {
