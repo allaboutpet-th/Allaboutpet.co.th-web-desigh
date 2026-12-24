@@ -75,7 +75,9 @@ export function mountAdmin(app, tab = 'dash') {
   document.body.classList.add('is-admin');
   let lineRows = [], lineAt = 0;
   let st = { tab, src: 'all', lq: '', rng: (() => { try { return JSON.parse(sessionStorage.getItem('aap-admin-rng')) || { k: '30' }; } catch { return { k: '30' }; } })(), q: '', f: 'all', more: 40, sq: '', sf: 'all', cq: '' }, drawer = null, ro = null, onKey = null;
-  const data = () => allOrders().filter(o => !o._demo).sort((a, b) => b.at - a.at);
+  /* this browser may keep its own copy of a LINE order: once it is cancelled there, it is cancelled everywhere and counts as no sale */
+  const data = () => { const cx = new Set(lineRows.filter(o => o.k === 'cancelled').map(o => o.no));
+    return allOrders().filter(o => !o._demo).map(o => cx.has(o.no) ? { ...o, st: 'cancelled' } : o).sort((a, b) => b.at - a.at); };
   const oldest = l => l.length ? Math.min(...l.map(o => o.at)) : Date.now();
   const win = (l = data()) => resolve(st.rng, oldest(l));
   const inW = (l, w) => l.filter(o => o.at >= w.a && o.at < w.b);
@@ -122,7 +124,7 @@ export function mountAdmin(app, tab = 'dash') {
       keepStoreCode(app.querySelector('#adgS')?.value);
       setRemember(app.querySelector('#adgK').checked);
       /* the main system checks the PIN itself; signing in there with the same one saves a second PIN box later */
-      if (mainOn && !mainToken()) spinStore.login(pin).catch(() => {});
+      if (mainOn && !mainToken()) spinStore.login(pin).then(() => loadLines(), () => {});
       kset(AK, JSON.stringify({ u: name, name: s.name, role: roleTh(s), exp: Date.now() + (remembered() ? 30 * 864e5 : 8 * 36e5) }));
       logAct({ u: name, name: s.name, t: 'auth', msg: 'เข้าสู่ระบบ', ok: true });
       shell();
@@ -158,6 +160,8 @@ export function mountAdmin(app, tab = 'dash') {
     app.querySelectorAll('.adm__nav a').forEach(a => a.classList.toggle('on', a.dataset.t === st.tab));
     app.querySelectorAll('.adm__nav a').forEach(a => a.toggleAttribute('aria-current', a.dataset.t === st.tab));
     spinOff?.(); spinOff = null;
+    /* what was just changed in the LINE view must be re-read; otherwise at most every 14 s */
+    if (['dash', 'orders', 'customers', 'report'].includes(st.tab) && Date.now() - lineAt > 14000) loadLines();
     ({ dash, orders, products, stock: stockV, customers, promos, banners: () => mountBanners(M, { canEdit: can('promos.edit'), sheet, closeSheet, bar, ic, log }), hero: () => mountHeroAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), events: () => mountEventAdmin(M, { canEdit: can('promos.edit'), bar, ic, log }), spin: spinV, report, staff: staffV })[st.tab]?.();
     M().scrollTop = 0; window.scrollTo(0, 0);
   }
@@ -301,13 +305,13 @@ export function mountAdmin(app, tab = 'dash') {
     if (JSON.stringify(rows) === JSON.stringify(lineRows)) return;
     lineRows = rows;
     /* redraw only if the list is what is on screen and nobody is in the middle of something */
-    if (st.tab === 'orders' && st.src !== 'line' && !drawer && M()?.querySelector('.osrc') && document.activeElement?.id !== 'oq') orders();
+    const again = { dash, orders: st.src !== 'line' && orders, customers, report }[st.tab];
+    if (again && !drawer && document.activeElement?.tagName !== 'INPUT') again();
   }
   const orow = o => `<button type="button" class="orow" data-no="${o.no}"><span class="orow__no">#${o.no}${o._demo ? '' : ' <em class="real">จริง</em>'}</span><span class="orow__d">${thDT(o.at)}</span><span class="orow__c">${esc(o.name || '-')}<small>${o.how === 'pick' ? 'รับที่' + (STORES.find(s => s.id === o.store)?.th.replace('สาขา', '') || 'ร้าน') : 'ส่งถึงบ้าน'} · ${o.items.reduce((a, i) => a + i.q, 0)} ชิ้น</small></span><b class="orow__t">${baht(o.total)}</b>${pill(o)}<span class="orow__go" aria-hidden="true">›</span></button>`;
   function wireRows() { wireGo(); M().querySelectorAll('.orow').forEach(b => b.onclick = () => openDrawer(b.dataset.no)); }
   function orders() {
-    if (st.src === 'line') { mountPayAdmin(M, { bar: () => bar('ออเดอร์') + srcBar(), q: st.lq }); return wireSrc(); }
-    if (Date.now() - lineAt > 14000) loadLines();
+    if (st.src === 'line') { lineAt = 0; mountPayAdmin(M, { bar: () => bar('ออเดอร์') + srcBar(), q: st.lq }); return wireSrc(); }
     const inLine = new Set(lineRows.map(o => o.no));
     const all = [...inW(data(), win()).filter(o => !inLine.has(o.no)), ...inW(lineRows, win())].sort((a, b) => b.at - a.at), q = st.q.trim().toLowerCase();
     const groups = [['all', 'ทั้งหมด'], ['new', 'ใหม่'], ['packing', 'กำลังแพ็ก'], ['shipping', 'จัดส่ง'], ['ready', 'พร้อมรับ'], ['done', 'สำเร็จ'], ['cancelled', 'ยกเลิก']];
@@ -1225,7 +1229,7 @@ export function mountAdmin(app, tab = 'dash') {
   }
 
   /* new LINE orders show up in the list by themselves */
-  const lineT = setInterval(() => { if (st.tab === 'orders' && st.src !== 'line' && !document.hidden && M()?.querySelector('.osrc')) loadLines(); }, 15000);
+  const lineT = setInterval(() => { if ((st.tab === 'dash' || st.tab === 'orders' && st.src !== 'line') && !document.hidden && M()) loadLines(); }, 15000);
   if (session()) shell(); else gate();
   return { v: 'admin', setTab(t) { st.tab = t; if (!session()) return gate(); if (!app.querySelector('#adm')) shell(); else view(); },
     destroy() { clearInterval(lineT); document.body.classList.remove('is-admin', 'ro-orders', 'ro-products', 'ro-stock', 'ro-promos'); ro?.disconnect(); closeDrawer(true); closeEditor(true); closeSheet(true); hideTip(); } };
