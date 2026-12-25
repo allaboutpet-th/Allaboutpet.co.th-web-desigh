@@ -118,21 +118,21 @@ export function mountEvents(app) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); } catch { walk.remove(); return { destroy() { sheetClose?.(); } }; }
   renderer.setPixelRatio(dpr(2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const scene = new THREE.Scene(), WALL = 0xB7CBAD; scene.background = new THREE.Color(WALL); scene.fog = new THREE.Fog(WALL, 10, 44);
+  const scene = new THREE.Scene(), WALL = 0xF5D566; scene.background = new THREE.Color(WALL); scene.fog = new THREE.Fog(WALL, 10, 44);
   const cam = new THREE.PerspectiveCamera(56, 1, .05, 100);
   const mats = [], geos = [], texs = [];
   const keep = (m, g, t) => { if (m) mats.push(m); if (g) geos.push(g); if (t) texs.push(t); };
   const mesh = (g, m) => { keep(m, g, m.map); return new THREE.Mesh(g, m); };
   /* walls with the site's faint grid, floor, ceiling */
-  const ow = mesh(new THREE.CylinderGeometry(R, R, H, 160, 1, true), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#ABC2A2'], [.22, '#BDD1B3'], [.6, '#BDD1B3'], [.9, '#B2C7A8'], [1, '#9FB595']], 512, 512, 64), side: THREE.BackSide }));
+  const ow = mesh(new THREE.CylinderGeometry(R, R, H, 160, 1, true), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#F5D566'], [.22, '#FFE27A'], [.6, '#FFE27A'], [.9, '#E8C650'], [1, '#E8C650']], 512, 512, 64), side: THREE.BackSide }));
   ow.material.map.wrapS = THREE.RepeatWrapping; ow.material.map.repeat.set(28, 1); ow.position.y = H / 2; scene.add(ow);
-  const iw = mesh(new THREE.CylinderGeometry(RIN, RIN, H, 120, 1, true), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#B4C9AA'], [.3, '#C6D8BC'], [.8, '#C0D3B6'], [1, '#A6BC9C']], 512, 512, 64) }));
+  const iw = mesh(new THREE.CylinderGeometry(RIN, RIN, H, 120, 1, true), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#F5D566'], [.3, '#FFE27A'], [.8, '#FFE27A'], [1, '#E8C650']], 512, 512, 64) }));
   iw.material.map.wrapS = THREE.RepeatWrapping; iw.material.map.repeat.set(19, 1); iw.position.y = H / 2; scene.add(iw);
   { const fc = document.createElement('canvas'); fc.width = fc.height = 1024; const c = fc.getContext('2d'), g = c.createRadialGradient(512, 512, 512 * RIN / R, 512, 512, 512);
-    g.addColorStop(0, '#C99F69'); g.addColorStop(.55, '#D9B585'); g.addColorStop(1, '#C9A06C'); c.fillStyle = g; c.fillRect(0, 0, 1024, 1024);
+    g.addColorStop(0, '#D98CA6'); g.addColorStop(.55, '#E79AB3'); g.addColorStop(1, '#D98CA6'); c.fillStyle = g; c.fillRect(0, 0, 1024, 1024);
     c.strokeStyle = 'rgba(0,0,0,.06)'; c.lineWidth = 2; for (let k = 0; k < 72; k++) { const a = k / 72 * TAU; c.beginPath(); c.moveTo(512 + Math.cos(a) * 512 * RIN / R, 512 + Math.sin(a) * 512 * RIN / R); c.lineTo(512 + Math.cos(a) * 512, 512 + Math.sin(a) * 512); c.stroke(); }
     const fl = mesh(new THREE.CircleGeometry(R, 160), new THREE.MeshBasicMaterial({ map: canvasTex(fc) })); fl.rotation.x = -Math.PI / 2; scene.add(fl); }
-  const ce = mesh(new THREE.CircleGeometry(R, 120), new THREE.MeshBasicMaterial({ color: 0xDCE7D3, side: THREE.BackSide })); ce.rotation.x = -Math.PI / 2; ce.position.y = H; scene.add(ce);
+  const ce = mesh(new THREE.CircleGeometry(R, 120), new THREE.MeshBasicMaterial({ color: 0xFFF0B8, side: THREE.BackSide })); ce.rotation.x = -Math.PI / 2; ce.position.y = H; scene.add(ce);
   /* a colour stripe along the foot of both walls, like the site's borders */
   const strip = (r, side) => { const s = mesh(new THREE.CylinderGeometry(r, r, .16, 160, 1, true), new THREE.MeshBasicMaterial({ color: 0x111111, side })); s.position.y = .08; scene.add(s); };
   strip(R - .01, THREE.BackSide); strip(RIN + .01, THREE.FrontSide);

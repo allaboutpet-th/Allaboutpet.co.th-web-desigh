@@ -2977,10 +2977,10 @@ body.menu-open.has-bar .hd{top:0}
 /* ===================== #events: walk through the shop's past events ===================== */
 .evx{background:var(--paper)}
 .evx__walk{position:relative;height:calc(var(--laps,5) * 100svh)}
-.evx__pin{position:sticky;top:0;height:100svh;overflow:hidden;background:#B7CBAD}
+.evx__pin{position:sticky;top:0;height:100svh;overflow:hidden;background:#F5D566}
 .evx__cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
 .evx__cv.drag{cursor:grabbing}
-.evx__veil{position:absolute;inset:0;background:#B7CBAD;pointer-events:none}
+.evx__veil{position:absolute;inset:0;background:#F5D566;pointer-events:none}
 .evx__ui{position:absolute;inset:0;pointer-events:none}
 .evx__ui>*{pointer-events:auto}
 .evx .m{display:inline-block;overflow:hidden;vertical-align:bottom}.evx .m>span{display:inline-block}
@@ -3213,17 +3213,21 @@ body.menu-open.has-bar .hd{top:0}
   .ped__f .fl5{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ped__f .swt__c{width:auto;min-width:max-content;padding-right:8px;white-space:nowrap}
 
-/* ---------- softer colour in place of bright white on the customer pages ----------
-   Cream surfaces cut glare, sage behind the product grid separates the cards, black text stays high-contrast. */
-.bbar{background:#F1E6CE}
-.tools{background:#CDE3BC}
-.bt,.chips button,.tools input,.tools select,.fbtn,.dd__btn,.pp button{background-color:#FFFAEC}
+/* ---------- shop theme: yellow leads, pink for accents, black frames ----------
+   Cream and off-white are only there to rest the eyes; black text on yellow, pink and cream stays high-contrast. */
+:root:has(.pgrid,.plist,.evx,.stores,.pfx,.pfp){--flav:#FF7FAA!important;--stage:#FFDF6B!important;--paper:#FFF8E1;--cream:#FFF0C7}
+.bbar{background:#FFF8E1}
+.tools{background:#111}
+.tools .cnt{color:#fff}
+.bt,.chips button,.tools input,.tools select,.fbtn,.dd__btn,.pp,.pp button{background-color:#FFFAEC}
 .chips button[aria-pressed=true],.pp button[aria-pressed=true]{background-color:#000}
-.pgrid,.related{background:#BFD3B2}
-.pc{background:#FFF8E7}
-.pc .img{background:#F3E8D0}
+.pgrid,.related{background:#FFE89A}
+.pc{background:#FFFDF8;border-top-color:#111}
+.pc .img{background:#FFE6EE}
 .pc .meta,.pc .en,.pc .price small{color:#4A463E}
-.plist{background:#F1E6CE}
-.mnu{background:#FBF0D6}
-.br__card,.pfx__in,.pf__card{background:#FFF8E7}
+.pc .add{background:#111;color:#FFD23F}
+.pc .add:hover{background:#FF7FAA;color:#111}
+.plist{background:#FFF8E1}
+.mnu{background:#FFF1B8}
+.br__card,.pfx__in,.pf__card{background:#FFFDF8}
 .plist__chips button:not([aria-pressed=true]){background:#FFFAEC}
