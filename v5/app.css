@@ -2951,16 +2951,18 @@ body.menu-open.has-bar .hd{top:0}
 /* ---------- product grid: white cards on warm grey, packs facing front ----------
    Calm to read for older customers: one plain background, Thai name first, one clear button. The product's colour is
    only the strip on top of each card; black lines and the hard shadow keep the site's look. */
-.pgrid{grid-template-columns:repeat(auto-fill,minmax(max(250px,23%),1fr));gap:22px;padding:22px clamp(14px,2.4vw,36px) 36px;border:0;background:#ECEAE4}
+.pgrid{grid-template-columns:repeat(auto-fill,minmax(max(220px,18%),1fr));gap:18px;padding:22px clamp(14px,2.4vw,36px) 36px;border:0;background:#ECEAE4}
 .pc{background:#fff;color:#111;border:2px solid #111;border-top:8px solid var(--c);box-shadow:4px 4px 0 #111;transition:transform .15s,box-shadow .15s}
 .pc:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 #111}
 .pc .img{aspect-ratio:1/1;background:#F5F4F0;border:0}
-.pc .img img{width:auto;height:92%;max-width:92%;object-fit:contain;filter:drop-shadow(0 10px 10px rgba(0,0,0,.18))}
+.pc .img img{width:auto;height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 10px 10px rgba(0,0,0,.18))}
 .pc .body{padding:14px 16px 16px;gap:6px;align-content:start;grid-template-rows:auto auto auto auto 1fr}
 .pc h3.th{font:800 20px/1.3 var(--th);color:#111}
 .pc .en{font:400 16px/1.1 var(--disp);letter-spacing:.02em;color:#5C5850}
 .pc .meta{font-size:15px;color:#5C5850;opacity:1}
+.pc__tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pc__tags>span{margin:0}
 .pc__brand{background:#111;color:#fff}
+.pc__kind{font:700 12px/1 var(--th);padding:4px 7px;border:1.5px solid #111}
 .pc .foot{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-self:end;padding-top:10px;border-top:1px solid #DDD9D0}
 .pc .price{display:flex;align-items:baseline;gap:6px;font-size:32px}
 .pc .price small{font:700 14px var(--th);color:#5C5850}

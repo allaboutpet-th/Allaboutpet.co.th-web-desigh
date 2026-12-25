@@ -6,8 +6,8 @@ import { lite } from './perf.js';
 import { slotHTML, wireSlots } from './banners.js';
 
 export const card = p => { const b = brandOf(p); return `<a class="pc" href="#p-${p.id}" style="--c:${p.color}">
-  <div class="img">${p.kind !== 'dry' ? `<span class="badge">${KIND[p.kind]}</span>` : ''}<img src="${thumb(p.id, false, true)}" alt="${esc(p.th)} ด้านหน้า" loading="lazy"></div>
-  <div class="body"><span class="pc__brand" style="--bc:${b.color}">${b.name}</span><h3 class="th">${p.th}</h3><p class="en">${p.en}</p><p class="meta">${PET[p.pet]} · ${KIND[p.kind]} · ${p.sizes.length} ขนาด</p>
+  <div class="img"><img src="${thumb(p.id, false, true)}" alt="${esc(p.th)} ด้านหน้า" loading="lazy"></div>
+  <div class="body"><div class="pc__tags"><span class="pc__brand" style="--bc:${b.color}">${b.name}</span>${p.kind !== 'dry' ? `<span class="pc__kind">${KIND[p.kind]}</span>` : ''}</div><h3 class="th">${p.th}</h3><p class="en">${p.en}</p><p class="meta">${PET[p.pet]} · ${KIND[p.kind]} · ${p.sizes.length} ขนาด</p>
     <div class="foot"><span class="price"><small>เริ่มต้น</small>${baht(p.sizes[0][1])}</span><button class="add" type="button" data-add="${p.id}" aria-label="ใส่ ${esc(p.th)} ${esc(p.sizes[0][0])} ลงตะกร้า">+ ใส่ตะกร้า</button></div></div></a>`; };
 export function bindAdd(root) { root.addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) { e.preventDefault(); addToCart(b.dataset.add, 0, 1, b.closest('.pc').querySelector('img')); } }); }
 

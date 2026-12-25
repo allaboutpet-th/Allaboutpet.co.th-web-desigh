@@ -283,7 +283,9 @@ function shot(p, back, kit, front) {
   else { const t = textures(p.id), g = pouchGeo(p.shape);
     const m = map => new THREE.MeshPhysicalMaterial({ map, roughness: .42, clearcoat: .7, clearcoatRoughness: .28, envMapIntensity: .5 });
     mats = [m(t.f), m(t.b)]; grp.add(new THREE.Mesh(g.f, mats[0]), new THREE.Mesh(g.b, mats[1])); }
-  if (front) grp.rotation.y = back ? Math.PI : 0; else grp.rotation.set(.06, (back ? Math.PI : 0) - .32, back ? -.05 : .05); grp.scale.setScalar(1.36 / (kit ? KIT_H : p.shape.h)); sc.add(grp);
+  if (front) { grp.rotation.y = back ? Math.PI : 0; grp.position.y = .05; } else grp.rotation.set(.06, (back ? Math.PI : 0) - .32, back ? -.05 : .05); grp.scale.setScalar((front ? (kit ? 1.6 : 1.74) : 1.36) / (kit ? KIT_H : p.shape.h)); sc.add(grp);
+  /* a wide box or tin must not be cut off at the sides when drawn this close */
+  if (front) { const size = new THREE.Box3().setFromObject(grp).getSize(new THREE.Vector3()); grp.scale.multiplyScalar(Math.min(1, 1.38 / size.x, 1.76 / size.y)); }
   r2.render(sc, cam); const url = r2.domElement.toDataURL('image/png');
   grp.remove(kit); mats.forEach(m => m.dispose()); return url;
 }
