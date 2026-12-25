@@ -34,7 +34,6 @@ export function mountHome(app, withIntro) {
     <div class="stk${HC.stickers === false ? ' stk--off' : ''}${HC.mascot ? ' stk--m-' + (HC.mascotSide === 'left' ? 'l' : 'r') : ''}" id="stk" aria-hidden="true">
       ${HC.mascot ? `<div class="st st-mascot"><img src="${esc(HC.mascot)}" alt="" decoding="async"></div>` : ''}
       <div class="st st-burst" id="stBurst">${starburst(HC.burst || '100%', HC.burstSub || '')}</div>
-      <div class="st st-ring" id="stRing">${ringBadge(`${HC.ring || 'SLOW BAKED ✦ อบช้า'} ✦ ${HC.ring || 'SLOW BAKED ✦ อบช้า'} ✦`,'rgP')}</div>
       <svg class="st st-scrib" id="stScrib" viewBox="0 0 170 110"><path pathLength="1" d="M10 70C4 40 30 18 66 18s62 14 62 34-24 26-42 22-22-20-4-26 46-2 60 24 6 30 6 30" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"/></svg>
       <div class="st st-eyes" id="stEyes">${eyesSVG()}</div>
       <div class="st st-smile" id="stSmile">${smileySVG()}</div>
@@ -43,14 +42,14 @@ export function mountHome(app, withIntro) {
     <div class="tear" id="tearWrap"><svg class="tear__arrow" viewBox="0 0 40 70" aria-hidden="true"><path id="tearA" pathLength="1" d="M22 66C10 52 8 36 14 10M5 20l9-12 10 10" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <button class="tag" id="tear" type="button">ฉีกซองเลย</button></div>
     <div class="hbar">
-      <div class="hinfo"><h2 id="hTh"></h2><p id="hBlurb"></p>
-        <div class="row"><span class="price" id="hPrice"></span></div>
-        <div class="row"><a class="btn" id="hMore" href="#">ดูรายละเอียด</a><button class="btn btn--ink" id="hAdd" type="button">ใส่ตะกร้า</button></div></div>
+      <button class="hask" id="hAsk" type="button" aria-expanded="false" aria-controls="hBub">${TOUCH ? 'แตะ' : 'ชี้'}ที่ถุงตรงกลาง ดูราคา</button>
       <div class="hctl"><div class="count" id="count"><span>02</span></div>
         <div class="row"><button class="auto" id="auto" type="button" aria-pressed="${!RM}"><i></i><span>เล่นอัตโนมัติ</span></button>
         <button class="sq" id="prev" type="button" aria-label="สูตรก่อนหน้า"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button>
         <button class="sq" id="next" type="button" aria-label="สูตรถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button></div></div>
     </div>
+    <div class="hbub" id="hBub" role="group" aria-label="ราคาสินค้า"><h2 id="hTh"></h2><p id="hBlurb"></p><span class="price" id="hPrice"></span>
+      <div class="row"><button class="btn btn--ink" id="hAdd" type="button">ใส่ตะกร้า</button><a class="btn" id="hMore" href="#">ดูรายละเอียด</a></div></div>
   </section>
   <canvas class="pourcv" id="pour" aria-hidden="true"></canvas>
   <section class="inside" id="inside" aria-label="ในถุงมีอะไร">
@@ -109,6 +108,8 @@ export function mountHome(app, withIntro) {
   /* ---------- state ---------- */
   let pos = withIntro && !RM ? -2.6 : 1, target = 1, tw = null, revealRun = null, autoOn = !RM, lastAct = withIntro && !RM ? Infinity : performance.now(), live = 1;
   const pool = Array.from({ length: 11 }, () => new Pack()), trav = new Pack();
+  trav.k = 0; // the middle pack is drawn by `trav`, not the pool; it sits in front, so test it first
+  const front = [trav, ...pool];
   const flav = j => HERO[((j % N) + N) % N];
   const slotPx = () => 245 * U() * (PHONE() ? 1.02 : 1);
   const U = () => { const { vw, vh } = view(); return PHONE() ? Math.min(vw / 560, vh / 980) : Math.min(vw / 1440, vh / 900); };
@@ -166,7 +167,7 @@ export function mountHome(app, withIntro) {
     tw = { tick(now) { const t = D ? clamp((now - t0) / D) : 1; pos = lerp(from, to, glide(t)); if (!fired && t >= .12) { fired = true; if (changed) change(dir); } if (t >= 1) tw = null; } };
     if (!D) tw.tick(t0);
   }
-  function change(dir) { const id = flav(target); sfx('step', { i: HERO.indexOf(id) }); live = HERO.indexOf(id); reveal(heroColor(id)); backdrop(id); setTitle(id, dir); reseal(); }
+  function change(dir) { bubble(false); const id = flav(target); sfx('step', { i: HERO.indexOf(id) }); live = HERO.indexOf(id); reveal(heroColor(id)); backdrop(id); setTitle(id, dir); reseal(); }
   /* the backdrop picture of the product in front (crossfades; none = just the colour) */
   function backdrop(id) {
     const host = $('#heroBg'); if (!host) return; const u = HERO_X[id]?.bg || '';
@@ -178,9 +179,14 @@ export function mountHome(app, withIntro) {
 
   /* ---------- input ---------- */
   const hero = $('#hero'); let drag = null, vel = 0;
+  const bub = $('#hBub'), ask = $('#hAsk'); let bubT = 0;
+  const bubble = on => { clearTimeout(bubT); bubT = 0; bub.classList.toggle('on', on); ask.setAttribute('aria-expanded', on); };
+  const closeSoon = () => { if (!bubT && bub.classList.contains('on')) bubT = setTimeout(() => bubble(false), 500); };
+  ask.onclick = () => bubble(!bub.classList.contains('on'));
+  hero.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') closeSoon(); });
   hero.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button,a')) return; drag = { x: e.clientX, p0: pos, on: false, lx: e.clientX, lt: performance.now(), id: e.pointerId }; vel = 0; });
   hero.addEventListener('pointermove', e => {
-    if (!drag) { if (!TOUCH && !e.target.closest('button,a')) hero.style.cursor = raycast(pool, e.clientX, e.clientY) ? 'pointer' : ''; return; }
+    if (!drag) { if (e.pointerType !== 'mouse') return; if (e.target.closest('.hbub,.hask')) return bubble(true); if (e.target.closest('button,a')) return; const hit = raycast(front, e.clientX, e.clientY); hero.style.cursor = hit ? 'pointer' : ''; if (hit?.k === 0) bubble(true); else closeSoon(); return; }
     const dx = e.clientX - drag.x;
     if (!drag.on && Math.abs(dx) > 6) { drag.on = true; tw = null; hero.setPointerCapture(drag.id); document.body.classList.add('dragging'); }
     if (drag.on) { pos = drag.p0 - dx / slotPx(); const now = performance.now(), v = -(e.clientX - drag.lx) / slotPx() / Math.max(1, now - drag.lt); vel = lerp(vel, v, .4); drag.lx = e.clientX; drag.lt = now; lastAct = now; }
@@ -188,7 +194,7 @@ export function mountHome(app, withIntro) {
   const release = e => {
     if (!drag) return; const d = drag; drag = null; document.body.classList.remove('dragging');
     if (d.on) { const to = Math.round(pos + clamp(vel * 220, -2, 2)); target = Math.round(d.p0); goTo(to, Math.max(380, 650 * Math.min(1, Math.abs(to - pos) + .35))); }
-    else if (e.type === 'pointerup') { const hit = raycast(pool, e.clientX, e.clientY); if (hit) goTo(target + hit.k); }
+    else if (e.type === 'pointerup') { const hit = raycast(front, e.clientX, e.clientY); if (hit?.k) goTo(target + hit.k); else if (e.pointerType !== 'mouse') bubble(!!hit && !bub.classList.contains('on')); }
   };
   hero.addEventListener('pointerup', release); hero.addEventListener('pointercancel', release);
   $('#next').onclick = () => goTo(target + 1); $('#prev').onclick = () => goTo(target - 1);
@@ -303,7 +309,7 @@ export function mountHome(app, withIntro) {
     if (entered) tearT = setTimeout(function again() { if (opened) return; if (tw || drag) { tearT = setTimeout(again, 200); return; } if (hero.getBoundingClientRect().bottom > innerHeight * .5) tear(); }, RM ? 300 : 900);
   }
   // stop-motion jiggle + eyes hop
-  const stopJig = RM ? () => {} : jiggle([{ el: $('#stBurst'), dur: 1600, off: 4, j: 2, base: -8 }, { el: $('#stRing'), dur: 800, off: -3, j: 3 }, { el: $('#stEyes'), dur: 1111, off: 5, j: 2 }, { el: $('#stSmile'), dur: 2000, off: 5, j: 2, base: 10 }, { el: $('#tearWrap'), dur: 1600, off: 0, j: 0, pulse: 1.08 }]);
+  const stopJig = RM ? () => {} : jiggle([{ el: $('#stBurst'), dur: 1600, off: 4, j: 2, base: -8 }, { el: $('#stEyes'), dur: 1111, off: 5, j: 2 }, { el: $('#stSmile'), dur: 2000, off: 5, j: 2, base: 10 }, { el: $('#tearWrap'), dur: 1600, off: 0, j: 0, pulse: 1.08 }]);
   let hopT = null; const hop = () => { if (RM) return; $('#stEyes').animate([{ translate: '0 0', easing: 'cubic-bezier(.33,1,.68,1)' }, { translate: '0 -50px', offset: .33, easing: 'cubic-bezier(.5,0,.5,1)' }, { translate: '0 0', offset: .8 }, { translate: '0 -10px', offset: .9 }, { translate: '0 0' }], { duration: 1200 }); hopT = setTimeout(hop, 3500 + Math.random() * 1000); };
   hopT = setTimeout(hop, 3000);
   // drifting icons
@@ -350,7 +356,7 @@ export function mountHome(app, withIntro) {
   rainPin.addEventListener('touchcancel', resetTouch);
   $('#rainClr').onclick = () => { pile.clear(); autoRain = Infinity; };
 
-  const setInfoH = () => hero.style.setProperty('--infoH', app.querySelector('.hinfo').offsetHeight + 'px'); setInfoH();
+  const setInfoH = () => hero.style.setProperty('--infoH', ask.offsetHeight + 'px'); setInfoH();
   const onResize2 = () => { pour.resize(); pile.resize(); fitHours(); fitRain(); setInfoH(); };
   addEventListener('resize', onResize2);
 
@@ -361,7 +367,7 @@ export function mountHome(app, withIntro) {
     const { vw, vh } = view(), y = scrollY_();
     // autoplay
     const hr = hero.getBoundingClientRect();
-    if (autoOn && !drag && !tw && now - lastAct > 3200 && !document.hidden && hr.bottom > vh * .6) goTo(target + 1);
+    if (autoOn && !bub.classList.contains('on') && !drag && !tw && now - lastAct > 3200 && !document.hidden && hr.bottom > vh * .6) goTo(target + 1);
     // ribbon marquee
     const tp = app.querySelector('#rbT'); if (tp && !RM) { sOff = (sOff - dt * .07) % 900; tp.setAttribute('startOffset', sOff); }
     // story mapping
