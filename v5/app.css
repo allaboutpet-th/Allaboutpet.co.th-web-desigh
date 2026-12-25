@@ -3,7 +3,7 @@
    PICTURE: one real-time 3D pouch that travels hero arc -> flips through the story -> lands in its bento cell
    COLOUR and TYPE: each recipe floods the stage (yolk, salmon, pea, sea, berry) over pure white and pure black; Anton caps + Kanit 800 Thai, Anuphan body
    LAYOUT: full-bleed colour stages, 2px black rules, hard offset shadows, bento grid cells of different sizes */
-:root{--flav:#F1CD7E;--rv:transparent;--ink:#000;--paper:#FFFCF6;--cream:#F4ECDD;--stage:color-mix(in oklab,var(--flav) 56%,var(--cream));--stage-rv:color-mix(in oklab,var(--rv) 56%,var(--cream));--line:2px solid #000;--line-in:1.5px solid #000;--sh:3px 3px 0 #000;
+:root{--flav:#F1CD7E;--rv:transparent;--ink:#000;--paper:#FBF3E1;--cream:#F4ECDD;--stage:color-mix(in oklab,var(--flav) 56%,var(--cream));--stage-rv:color-mix(in oklab,var(--rv) 56%,var(--cream));--line:2px solid #000;--line-in:1.5px solid #000;--sh:3px 3px 0 #000;
   --ease:cubic-bezier(.22,.9,.24,1);--spring:cubic-bezier(.34,1.56,.64,1);
   --u:min(100vw/1440,100vh/900);--disp:'Anton',Impact,'Kanit',sans-serif;--th:'Kanit','Anuphan',sans-serif;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
@@ -3212,3 +3212,18 @@ body.menu-open.has-bar .hd{top:0}
   .ped__f .psz__h,.ped__f .psz__r{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px 34px}
   .ped__f .fl5{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ped__f .swt__c{width:auto;min-width:max-content;padding-right:8px;white-space:nowrap}
+
+/* ---------- softer colour in place of bright white on the customer pages ----------
+   Cream surfaces cut glare, sage behind the product grid separates the cards, black text stays high-contrast. */
+.bbar{background:#F1E6CE}
+.tools{background:#CDE3BC}
+.bt,.chips button,.tools input,.tools select,.fbtn,.dd__btn,.pp button{background-color:#FFFAEC}
+.chips button[aria-pressed=true],.pp button[aria-pressed=true]{background-color:#000}
+.pgrid,.related{background:#BFD3B2}
+.pc{background:#FFF8E7}
+.pc .img{background:#F3E8D0}
+.pc .meta,.pc .en,.pc .price small{color:#4A463E}
+.plist{background:#F1E6CE}
+.mnu{background:#FBF0D6}
+.br__card,.pfx__in,.pf__card{background:#FFF8E7}
+.plist__chips button:not([aria-pressed=true]){background:#FFFAEC}
