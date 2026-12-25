@@ -234,16 +234,12 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .pc{position:relative;display:flex;flex-direction:column;border-right:var(--line-in);border-bottom:var(--line-in);background:#fff;text-decoration:none;overflow:hidden}
 .pc .img{position:relative;aspect-ratio:1/1.05;background:var(--c);border-bottom:var(--line-in);display:grid;place-items:center;overflow:hidden}
 .pc .img img{position:absolute;width:78%;transition:transform .6s var(--ease),opacity .4s}
-.pc .img img+img{opacity:0;transform:rotateY(-80deg) scale(.9)}
-.pc:hover .img img:first-child{opacity:0;transform:rotateY(80deg) scale(.9)}
-.pc:hover .img img+img{opacity:1;transform:none}
 .pc .body{padding:14px 16px 18px;display:grid;gap:4px;flex:1}
 .pc h3{font:400 30px/.95 var(--disp)}
 .pc .th{font:800 17px/1.2 var(--th)}
 .pc .meta{font-size:14px;opacity:.75}
 .pc .foot{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:10px}
 .pc .add{width:50px;height:50px;border:var(--line);background:#000;color:#fff;font:400 28px/1 var(--disp);position:relative;z-index:2;transition:transform .2s var(--spring)}
-.pc .add:hover{transform:rotate(90deg)}
 .badge{position:absolute;top:12px;left:12px;z-index:1;background:#000;color:#fff;font-weight:700;font-size:13px;padding:4px 10px}
 .empty{padding:80px 20px;text-align:center;border-right:var(--line);border-bottom:var(--line);grid-column:1/-1}
 .empty h2{font:400 60px/.9 var(--disp)}
@@ -2952,24 +2948,32 @@ body.menu-open.has-bar .hd{top:0}
 @media(max-width:1000px){.hed{grid-template-columns:minmax(0,1fr)}.hed__stage{position:static}}
 @media(max-width:600px){.hed__g3{grid-template-columns:1fr 1fr}.hed__g3 label:last-child{grid-column:1/-1}.hed__i{grid-template-columns:minmax(0,1fr)}.hed__a{justify-content:flex-end}.hed__save{bottom:calc(76px + env(safe-area-inset-bottom))}}
 
-/* ---------- product grid: black tiles with thin white lines, so a wall of products reads calm instead of a rainbow ----------
-   The product's own colour stays only as a soft glow behind the pack and a thin line under the photo. */
-.pgrid{background:#0B0B0C;border-left:2px solid #fff;border-top:2px solid #fff}
-.pc{background:#0B0B0C;color:#F4F1EA;border-right:2px solid #fff;border-bottom:2px solid #fff}
-.pc .img{background:radial-gradient(62% 55% at 50% 58%,color-mix(in oklab,var(--c) 26%,transparent),transparent 72%),#121214;border-bottom:1px solid rgba(255,255,255,.18)}
-.pc .img img{filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)}
-.pc .img::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--c);opacity:.75}
-.pc h3{color:#fff}
-.pc .th{color:#E9E4DA}
-.pc .meta{color:#A9A39A;opacity:1}
-.pc .price,.pc .price small{color:#fff}
-.pc__brand{background:#fff;color:#000}
-.pc .badge{background:#fff;color:#000}
-.pc .add{background:#fff;color:#000;border:1px solid #fff}
-.pc:hover{background:#141416}
-.pgrid .empty{color:#F4F1EA}
-.related{background:#0B0B0C;color:#F4F1EA}
-.related .sechead h2,.related .sechead p{color:#F4F1EA}
+/* ---------- product grid: white cards on warm grey, packs facing front ----------
+   Calm to read for older customers: one plain background, Thai name first, one clear button. The product's colour is
+   only the strip on top of each card; black lines and the hard shadow keep the site's look. */
+.pgrid{grid-template-columns:repeat(auto-fill,minmax(max(220px,18%),1fr));gap:18px;padding:22px clamp(14px,2.4vw,36px) 36px;border:0;background:#ECEAE4}
+.pc{background:#fff;color:#111;border:2px solid #111;border-top:8px solid var(--c);box-shadow:4px 4px 0 #111;transition:transform .15s,box-shadow .15s}
+.pc:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 #111}
+.pc .img{aspect-ratio:1/1;background:#F5F4F0;border:0}
+.pc .img img{width:auto;height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 10px 10px rgba(0,0,0,.18))}
+.pc .body{padding:14px 16px 16px;gap:6px;align-content:start;grid-template-rows:auto auto auto auto 1fr}
+.pc h3.th{font:800 20px/1.3 var(--th);color:#111}
+.pc .en{font:400 16px/1.1 var(--disp);letter-spacing:.02em;color:#5C5850}
+.pc .meta{font-size:15px;color:#5C5850;opacity:1}
+.pc__tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pc__tags>span{margin:0}
+.pc__brand{background:#111;color:#fff}
+.pc__kind{font:700 12px/1 var(--th);padding:4px 7px;border:1.5px solid #111}
+.pc .foot{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-self:end;padding-top:10px;border-top:1px solid #DDD9D0}
+.pc .price{display:flex;align-items:baseline;gap:6px;font-size:32px}
+.pc .price small{font:700 14px var(--th);color:#5C5850}
+.pc .add{width:100%;height:50px;border:2px solid #111;background:var(--c);color:#111;font:800 17px/1 var(--th);cursor:pointer}
+.pc .add:hover{background:#111;color:#fff}
+.pc .badge{background:#111;color:#fff}
+.pgrid .empty{color:#111}
+@media (max-width:760px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px}
+  .pc .body{padding:10px}.pc h3.th{font-size:17px}.pc .en{font-size:13px}.pc .meta{font-size:13px}.pc .price{font-size:26px;flex-wrap:wrap}.pc .add{height:46px;font-size:15px}}
+@media (max-width:340px){.pgrid{grid-template-columns:1fr}}
+.related{background:#ECEAE4;color:#111}
 /* ===================== #events: walk through the shop's past events ===================== */
 .evx{background:var(--paper)}
 .evx__walk{position:relative;height:calc(var(--laps,5) * 100svh)}
