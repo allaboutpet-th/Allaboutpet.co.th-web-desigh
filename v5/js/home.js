@@ -54,11 +54,9 @@ export function mountHome(app, withIntro) {
   <canvas class="pourcv" id="pour" aria-hidden="true"></canvas>
   <section class="inside" id="inside" aria-label="ในถุงมีอะไร">
     <svg class="tide" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path id="tideF" fill="#000"/><path id="tideR" fill="none" stroke="var(--flav)" stroke-width="5"/></svg>
-    <div class="pin"><div class="in-dark" id="inDark"></div>
-      <div class="in-num" id="inNum">01</div>
-      <h2 class="in-head" id="inHead"><span id="inEn">REAL MEAT FIRST</span><span class="in-th" id="inTh"></span></h2>
+    <div class="pin"><h2 class="in-head" id="inHead"><span id="inEn">REAL MEAT FIRST</span><span class="in-th" id="inTh"></span></h2>
       <div class="in-steps" id="inSteps">${STEPS.map((s, i) => `<button type="button" data-i="${i}"><b>0${i + 1}</b><span>${s[2]}</span></button>`).join('')}</div>
-      <div id="inBar"></div><div class="storm" id="storm"></div>
+      <div id="inBar"></div>
     </div>
   </section>
   <section class="hours" id="hours" aria-label="ได้เวลากินแล้ว">
@@ -73,12 +71,8 @@ export function mountHome(app, withIntro) {
   <div class="ribbon" aria-hidden="true"><svg viewBox="0 0 1440 240" preserveAspectRatio="none"><path id="rbP" d="M-260 120 C 120 40, 380 220, 760 190 S 1300 40, 1700 110" fill="none" stroke="#fff" stroke-width="110"/><text dy="22"><textPath id="rbT" href="#rbP">${'REAL FOOD FOR REAL PETS ✦ อบช้า เนื้อแท้ ✦ '.repeat(6)}</textPath></text></svg></div>
   <section class="bento" id="bento" aria-label="เลือกให้น้อง">
     <div class="sechead"><h2><span class="kin"><span>PICK FOR</span></span><span class="kin"><span>YOUR PET</span></span></h2>
-      <p>สูตรที่คุณเลือกด้านบนอยู่ในช่องใหญ่แล้ว ลองคำนวณปริมาณต่อวัน หรือไปเลือกตามประเภทน้องได้เลย</p></div>
+      <p>เลือกตามประเภทน้อง หรือคำนวณปริมาณอาหารต่อวัน</p></div>
     <div class="bgrid">
-      <article class="cell c-live" id="live"><span class="tag">สูตรที่เลือก</span>
-        <div class="txt"><h3 id="lvEn"></h3><p class="th" id="lvTh"></p><span class="price" id="lvPrice"></span>
-          <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn--ink" id="lvAdd" type="button">ใส่ตะกร้า</button><a class="btn" id="lvMore" href="#">ดูสูตร</a></div></div>
-        <div class="slot" id="slot"></div></article>
       <a class="cell c-pet" href="#shop-dog" style="--c:#F1CD7E" data-eyes><div><h3>DOGS</h3><p class="th">น้องหมา</p></div>${dog()}<span class="go" aria-hidden="true">${arrow()}</span></a>
       <a class="cell c-pet" href="#shop-cat" style="--c:#90C0DF" data-eyes><div><h3>CATS</h3><p class="th">น้องแมว</p></div>${cat()}<span class="go" aria-hidden="true">${arrow()}</span></a>
       <div class="cell c-calc"><div><h3>กินวันละเท่าไร</h3>
@@ -136,7 +130,6 @@ export function mountHome(app, withIntro) {
     if (instant || RM) c.firstElementChild.textContent = n;
     else { const sp = c.firstElementChild; sp.animate([{ translate: '0 0', opacity: 1 }, { translate: '0 -10px', opacity: 0 }], { duration: 220, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).onfinish = () => { sp.textContent = n; sp.animate([{ translate: '0 14px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }); }; }
     // bento live cell + story step 4
-    $('#lvEn').textContent = p.en; $('#lvTh').textContent = p.th; $('#lvPrice').innerHTML = `<small>เริ่ม</small>${baht(p.sizes[0][1])}`; $('#lvMore').href = '#p-' + id;
     if (step === 3) { $('#inEn').textContent = p.en; $('#inTh').textContent = p.th + ' · ' + p.blurb; }
     calc();
   }
@@ -193,7 +186,6 @@ export function mountHome(app, withIntro) {
   addEventListener('keydown', onKey);
   const auto = $('#auto'); auto.onclick = () => { autoOn = !autoOn; auto.setAttribute('aria-pressed', autoOn); lastAct = performance.now(); };
   $('#hAdd').onclick = e => addToCart(flav(target), 0, 1, e.currentTarget);
-  $('#lvAdd').onclick = e => addToCart(flav(target), 0, 1, $('#slot'));
   $('#trial').onclick = e => { ['chicken', 'salmon', 'tuna'].forEach((id, i) => setTimeout(() => addToCart(id, 0, 1, e.currentTarget), i * 140)); };
 
   /* ---------- calculator ---------- */
@@ -218,7 +210,7 @@ export function mountHome(app, withIntro) {
   const onMove = e => {
     for (const c of cells) {
       const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-      if (Math.abs(x) < .5 && Math.abs(y) < .5 && !c.classList.contains('c-live')) c.style.transform = `perspective(900px) rotateX(${-y * 6}deg) rotateY(${x * 6}deg) translateY(-4px)`; else c.style.transform = '';
+      if (Math.abs(x) < .5 && Math.abs(y) < .5) c.style.transform = `perspective(900px) rotateX(${-y * 6}deg) rotateY(${x * 6}deg) translateY(-4px)`; else c.style.transform = '';
       c.querySelectorAll('.pupil').forEach(p => { const pr = p.parentNode.getBoundingClientRect(), a = Math.atan2(e.clientY - pr.top - pr.height / 2, e.clientX - pr.left - pr.width / 2); p.setAttribute('transform', `translate(${Math.cos(a) * 3.5} ${Math.sin(a) * 3.5})`); });
     }
   };
@@ -228,7 +220,8 @@ export function mountHome(app, withIntro) {
 
   /* ---------- story steps ---------- */
   let step = 0, ang = 0, flip = null;
-  app.querySelectorAll('#inSteps button').forEach(b => b.onclick = () => { const s = $('#inside'), top = s.offsetTop, len = s.offsetHeight - innerHeight; scrollTo(top + len * (+b.dataset.i * .19 + .095)); });
+  let stepAuto = !RM, stepAt = 0; // the steps turn by themselves until the visitor picks one
+  app.querySelectorAll('#inSteps button').forEach(b => b.onclick = () => { stepAuto = false; setStep(+b.dataset.i); });
   function setStep(s) {
     if (s === step && flip) return; const from = ang, to = ANG[s], half = Math.abs(to - from) / 180, D = RM ? 0 : 720 * clamp(half, .4, 2), t0 = performance.now(); let swapped = false;
     step = s; flip = { tick(now) { const t = D ? clamp((now - t0) / D) : 1; ang = lerp(from, to, -(Math.cos(Math.PI * t) - 1) / 2);
@@ -237,18 +230,12 @@ export function mountHome(app, withIntro) {
   }
   function swapText(s) {
     const p = byId(flav(target)), [en, th] = s === 3 ? [p.en, p.th + ' · ' + p.blurb] : STEPS[s];
-    const els = [$('#inHead'), $('#inNum')];
+    const els = [$('#inHead')];
     els.forEach(el => el.animate([{ translate: '0 0', opacity: 1 }, { translate: '0 -10px', opacity: 0 }], { duration: RM ? 0 : 240, fill: 'forwards' }).onfinish = () => {
-      if (el.id === 'inNum') el.textContent = '0' + (s + 1); else if ($('#inEn')) { $('#inEn').textContent = en; $('#inTh').textContent = th; }
+      if ($('#inEn')) { $('#inEn').textContent = en; $('#inTh').textContent = th; }
       el.animate([{ translate: '0 14px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: RM ? 0 : 460, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }); });
   }
   swapText(0); app.querySelector('#inSteps button').classList.add('on');
-  // storm pieces
-  const storm = $('#storm'), pieces = Array.from({ length: 22 }, (_, i) => { const im = new Image(); im.alt = ''; storm.appendChild(im); let s = i * 7919 % 1000 / 1000;
-    return { im, a: s * 6.283 + i, ph: i / 22 + (i * 37 % 10) / 330, spin: (i % 2 ? 1 : -1) * 360, size: .7 + (i * 53 % 70) / 100, own: i % 10 < 7, k: ['drum', 'fish', 'pumpkin', 'pea', 'berry', 'leaf', 'potato', 'kibble'][i % 8] }; });
-  let stormFor = null;
-  function stormSrc() { const p = byId(flav(target)); if (stormFor === p.id) return; stormFor = p.id; pieces.forEach((pc, i) => pc.im.src = bitURL(pc.own ? p.bits[i % p.bits.length] : pc.k)); }
-
   /* ---------- entrance (called when the loader foam opens) ---------- */
   setTitle(flav(target), 1, true); setFlav(heroColor(flav(target))); backdrop(flav(target));
   if (!withIntro) pos = 1;
@@ -319,6 +306,7 @@ export function mountHome(app, withIntro) {
   fitHours();
   let hT = 0;
 
+  const setInfoH = () => hero.style.setProperty('--infoH', ask.offsetHeight + 'px'); setInfoH();
   const onResize2 = () => { pour.resize(); fitHours(); setInfoH(); };
   addEventListener('resize', onResize2);
 
@@ -332,17 +320,9 @@ export function mountHome(app, withIntro) {
     if (autoOn && !bub.classList.contains('on') && !drag && !tw && now - lastAct > 3200 && !document.hidden && hr.bottom > vh * .6) goTo(target + 1);
     // ribbon marquee
     const tp = app.querySelector('#rbT'); if (tp && !RM) { sOff = (sOff - dt * .07) % 900; tp.setAttribute('startOffset', sOff); }
-    // story mapping
-    const ins = $('#inside'), ir = ins.getBoundingClientRect(), len = ins.offsetHeight - vh, p = clamp(-ir.top / len);
-    const s = Math.floor(Math.min(p, .759) / .19); if (ir.top < vh && ir.bottom > 0 && s !== step) setStep(s);
-    const q = clamp((p - .76) / .24);
-    $('#inDark').style.opacity = clamp(3.5 * q) * .9; $('#inHead').style.opacity = $('#inSteps').style.opacity = 1 - clamp(4 * q); $('#inNum').style.opacity = .9 * (1 - clamp(4 * q));
-    if (q > 0 && q < 1 && !RM) { stormSrc(); const R = .55 * Math.hypot(vw, vh), base = .09 * Math.min(vw, vh);
-      pieces.forEach(pc => { const ss = clamp((q - .45 * pc.ph) / .55); if (ss <= 0 || ss >= 1) { pc.im.style.opacity = 0; return; }
-        const rad = (.06 + Math.pow(ss, 1.5) * .95) * R, sc = (.2 + 1.7 * ss) * pc.size * base / 100;
-        pc.im.style.transform = `translate(${vw / 2 + Math.cos(pc.a) * rad - 50}px,${vh / 2 + Math.sin(pc.a) * rad * .8 - 50}px) scale(${sc}) rotate(${pc.spin * ss}deg)`;
-        pc.im.style.opacity = Math.sin(Math.PI * ss) * clamp(5 * q) * clamp(6 * (1 - q)); });
-    } else pieces.forEach(pc => pc.im.style.opacity = 0);
+    // story: next step every few seconds while the section fills the screen
+    const ir = $('#inside').getBoundingClientRect();
+    if (Math.abs(ir.top) > vh * .25) stepAt = now; else if (stepAuto && now - stepAt > 3500) { stepAt = now; setStep((step + 1) % STEPS.length); }
     // stickers: parallax + drift
     if (!TOUCH && !RM) { px = lerp(px, -tx * .025 * vh, .035); py = lerp(py, -ty * .022 * vh, .035); stk.style.transform = `translate(${px}px,${py}px)`; }
     if (!RM) drifts.forEach(d => { const bh = d.box.clientHeight || vh; d.y -= (.2 * dt * d.r + .3) / bh; d.rot += dt * d.r * .03; if (d.y < -.08) { d.y = 1.05; d.x = Math.random(); }
@@ -368,10 +348,9 @@ export function mountHome(app, withIntro) {
     trav.set(flav(jT));
     let st = arcState(jT - pos, jT, now); st.y += hr.top;
     if (p1 > 0) { const b = $('#inBar').getBoundingClientRect(), bob = RM ? 0 : Math.sin(now / 2600 * 6.283) * 6, e = easeIO(p1);
-      const B = { x: b.left + b.width / 2, y: b.top + b.height / 2 + bob, h: b.height, rz: PHONE() ? 6 : 12, ry: ang + (RM ? 0 : 720 * q), rx: 0, z: 0, op: 1, shadow: 1 };
+      const B = { x: b.left + b.width / 2, y: b.top + b.height / 2 + bob, h: b.height, rz: PHONE() ? 6 : 12, ry: ang, rx: 0, z: 0, op: 1, shadow: 1 };
       st = mixS(st, B, e);
-      const sl = $('#slot').getBoundingClientRect(), p3 = clamp((vh - $('#bento').getBoundingClientRect().top) / (.75 * vh));
-      if (p3 > 0) { const C = { x: sl.left + sl.width / 2, y: sl.top + sl.height / 2, h: sl.height, rz: -4, ry: Math.round(B.ry / 360) * 360 - 18, rx: 4, z: 30, op: 1, shadow: 0 }; st = mixS(st, C, easeIO(p3)); }
+      st.y += Math.min(0, ir.bottom - vh); // then leaves with its section
     }
     tipTw?.tick(now);
     const tipK = tip * (1 - clamp(p1 * 2.5));
