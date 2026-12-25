@@ -154,7 +154,8 @@ export function setHero(ids, extra = {}) {
   Object.keys(HERO_X).forEach(k => delete HERO_X[k]); Object.assign(HERO_X, extra);
   const hv = HERO0.filter(id => !OBJ[id]?.hidden); HERO.length = 0; HERO.push(...(hv.length ? hv : HERO_DEF));
 }
-export const heroColor = id => calm(HERO_X[id]?.color || byId(id)?.color || '#F1CD7E');
+/* page tint behind a product: the shop's yellow and pink in turn (a colour set in the back office still wins) */
+export const heroColor = id => calm(HERO_X[id]?.color || ['#FF7FAA', '#FFD23F'][Math.max(0, HERO.indexOf(id)) % 2]);
 export const heroTitle = id => HERO_X[id]?.title || byId(id)?.en || '';
 export const CLOUD_PACKS = {};
 export function setCloudPacks(rows, replace = true) { if (replace) Object.keys(CLOUD_PACKS).forEach(k => delete CLOUD_PACKS[k]); rows.forEach(r => { if (r.pack) CLOUD_PACKS[r.product_id] = { pack: r.pack, color: r.color }; else delete CLOUD_PACKS[r.product_id]; }); applyCatalog(); }
