@@ -1,4 +1,5 @@
 import { calm } from './calm.js';
+import { HILLS } from './hills.js';
 // Sample catalogue (fictional recipes, sample prices)
 export const PRODUCTS = [
   { id:'chicken', brand:'aap', en:'CHICKEN & PUMPKIN', th:'ไก่ & ฟักทอง', pet:'dog', kind:'dry', color:'#F1CD7E',
@@ -110,6 +111,7 @@ export const PRODUCTS = [
     sizes:[['70 มล.',55]], cost:[50], bar:['8858763770003'], reg:'01 09 64 0820', pack:{ shape:'bottle', grams:70 }, blurb:'อะมิโนบูสเตอร์แบบน้ำ สำหรับน้องหมา (รอรูปสินค้า)' },
   { id:'basstasia-cat', brand:'basstasia', en:'BASSTASIA AMINO BOOSTER CAT', th:'บาสตาเซีย อะมิโน บูสเตอร์ สำหรับแมว', pet:'cat', kind:'supp', color:'#90C0DF',
     sizes:[['40 มล.',55]], cost:[50], bar:[''], pack:{ shape:'bottle', grams:40 }, blurb:'อะมิโนบูสเตอร์แบบน้ำ สำหรับน้องแมว (รอรูปสินค้า)' },
+  ...HILLS,
 ];
 
 // Brands carried by the shop (fictional, for the demo)
@@ -122,10 +124,11 @@ export const BRANDS = [
   { id:'nano', name:'NANO SERIES', th:'ดูแลผิวขน นาโนซิลเวอร์', color:'#B591DE' },
   { id:'vfour', name:'V-FOUR', th:'อาหารเสริมเจลและเม็ด', color:'#A9DC93' },
   { id:'basstasia', name:'BASSTASIA', th:'อะมิโนบูสเตอร์', color:'#DF9A90' },
+  { id:'hills', name:"HILL'S", th:'อาหารสุนัขและแมว Science Diet / Prescription Diet', color:'#8FB4E3' },
 ];
 export const brandOf = p => BRANDS.find(b => b.id === p.brand) || BRANDS[0];
 export const brandById = id => BRANDS.find(b => b.id === id);
-export const HERO = ['chicken','salmon','lamb','tuna','duck'];
+export const HERO = ['hills-dog-adult','hills-cat-adult','hills-cd-dog','chicken','salmon','lamb','tuna','duck'];
 /* ---------- catalogue edits from the back office ----------
    localStorage 'aap-catalog' = { edits: { id: {changed fields} }, added: [new products] }.
    ALL holds every product (also ones taken off sale, so old orders still show); PRODUCTS only what is on sale.

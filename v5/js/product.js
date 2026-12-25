@@ -22,7 +22,7 @@ export function mountProduct(app, id) {
   <section class="ps ps1" aria-label="${esc(p.th)}">
     <h2 class="vhead" aria-hidden="true"><span>${a}</span>${b ? `<span>& ${b}</span>` : ''}</h2>
     ${p.bits.map((k, i) => `<img class="prop" src="${bitURL(k)}" alt="" style="left:${[22, 66, 30][i]}%;top:${[16, 20, 62][i]}%;transform:rotate(${[-12, 16, -24][i]}deg)">`).join('')}
-    <div class="st st-burst" aria-hidden="true">${nut['โปรตีน'] ? starburst(nut['โปรตีน'], 'โปรตีน') : starburst('NEW', 'สินค้าใหม่')}</div><div class="st st-ring" aria-hidden="true">${food ? ringBadge('SLOW BAKED ✦ อบช้า ✦ SLOW BAKED ✦ อบช้า ✦', 'rgPd') : ringBadge(`${brandOf(p).name} ✦ ${KIND[p.kind]} ✦ ${brandOf(p).name} ✦ `, 'rgPd')}</div>
+    <div class="st st-burst" aria-hidden="true">${nut['โปรตีน'] ? starburst(nut['โปรตีน'], 'โปรตีน') : starburst('NEW', 'สินค้าใหม่')}</div><div class="st st-ring" aria-hidden="true">${food && p.brand !== 'hills' ? ringBadge('SLOW BAKED ✦ อบช้า ✦ SLOW BAKED ✦ อบช้า ✦', 'rgPd') : ringBadge(`${brandOf(p).name} ✦ ${KIND[p.kind]} ✦ ${brandOf(p).name} ✦ `, 'rgPd')}</div>
     <svg class="ring" viewBox="0 0 760 110" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="380" cy="55" rx="376" ry="51" fill="none" stroke="#000" stroke-width="3" stroke-dasharray="10 10" vector-effect="non-scaling-stroke"/></svg>
     <button class="handle" id="handle" type="button" aria-label="ลากเพื่อหมุนถุง หรือกดลูกศรซ้ายขวา"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M7.5 5.5 3 10l4.5 4.5zM12.5 5.5 17 10l-4.5 4.5z"/></svg></button>
     <div class="buy">

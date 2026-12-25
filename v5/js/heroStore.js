@@ -9,7 +9,7 @@ import { readPublic, toOrigin } from './cdn.js';
 import { setHero } from './data.js';
 
 export const HERO_DEFAULT = {
-  items: ['chicken', 'salmon', 'lamb', 'tuna', 'duck'].map(id => ({ id })),
+  items: ['hills-dog-adult', 'hills-cat-adult', 'hills-cd-dog', 'chicken', 'salmon', 'lamb', 'tuna', 'duck'].map(id => ({ id })),
   stickers: true, burst: '100%', burstSub: 'เนื้อแท้', ring: 'SLOW BAKED ✦ อบช้า', mascot: '', mascotSide: 'right',
 };
 export const HERO_MAX = 8;
