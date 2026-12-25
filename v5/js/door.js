@@ -5,9 +5,9 @@
       through the doorway into the shop page, which is mounted underneath while the doors are open. Tap to skip.
    2. Basket: while browsing (shop + product pages) a basket sits on a small counter at the bottom of the screen.
       Every pack you add flies into it and drops in; the newest packs peek over the rim. Tap it to see your boxes. */
-import { PRODUCTS, baht } from './data.js';
+import { PRODUCTS } from './data.js';
 import { thumb } from './gl.js';
-import { RM, settle, decoded, cartItems, cartCount, subtotal, onCart } from './main.js';
+import { RM, settle, decoded } from './main.js';
 import { sfx } from './sfx.js';
 
 let tap = [innerWidth / 2, innerHeight * .9];
@@ -86,30 +86,3 @@ export async function shopDoors(color, mid) {
   await run(ov, [{ opacity: 1 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: W, easing: 'linear' }).finished;
   removeEventListener('keydown', doSkip); ov.remove();
 }
-
-/* ---------- 2. the browsing basket ---------- */
-let bk = null, shown = false, lastN = 0;
-const unitIds = () => cartItems().flatMap(i => Array(Math.min(i.q, 6)).fill(i.id));
-function draw(drop) {
-  if (!bk) return; const n = cartCount();
-  bk.querySelector('.bk__in').innerHTML = packs(unitIds());
-  bk.querySelector('.bk__tag').innerHTML = n ? `<b>${n}</b> ชิ้น · ${baht(subtotal())}` : 'ตะกร้ายังว่าง';
-  bk.setAttribute('aria-label', n ? `ตะกร้า ${n} ชิ้น รวม ${baht(subtotal())} แตะเพื่อดูตะกร้า` : 'ตะกร้ายังว่าง แตะเพื่อดูตะกร้า');
-  bk.classList.toggle('bk--empty', !n);
-  if (drop && !RM) {
-    const its = bk.querySelectorAll('.bk__it'), last = its[its.length - 1];
-    last?.animate([{ transform: 'translateY(-90%) rotate(calc(var(--r) - 25deg))', opacity: 0 }, { opacity: 1, offset: .2 }, { transform: 'translateY(8%) rotate(var(--r))', offset: .7 }, { transform: 'translateY(0) rotate(var(--r))' }], { duration: 480, easing: 'cubic-bezier(.3,0,.3,1)' });
-    bk.querySelector('.bk__b').animate([{ transform: 'none' }, { transform: 'translateY(5px) scale(1.04,.95)' }, { transform: 'translateY(-3px)' }, { transform: 'none' }], { duration: 420, delay: 240, easing: 'ease-out' });
-  }
-}
-export function basket(on) {
-  if (!bk) {
-    bk = document.createElement('a'); bk.className = 'bk'; bk.href = '#cart';
-    bk.innerHTML = `${basketHTML([])}<i class="bk__ctr" aria-hidden="true"></i><span class="bk__tag"></span>`;
-    document.body.appendChild(bk); lastN = cartCount(); draw(false);
-    onCart(() => { const n = cartCount(); draw(n > lastN); lastN = n; });
-  }
-  if (on === shown) return; shown = on; bk.classList.toggle('on', on); bk.toggleAttribute('inert', !on);
-}
-/* where an added pack should fly to: the basket when it is on screen, otherwise the header cart */
-export const basketTarget = () => shown && bk ? bk.querySelector('.bk__b') : null;
