@@ -306,6 +306,7 @@ export function mountHome(app, withIntro) {
   fitHours();
   let hT = 0;
 
+  const setInfoH = () => hero.style.setProperty('--infoH', ask.offsetHeight + 'px'); setInfoH();
   const onResize2 = () => { pour.resize(); fitHours(); setInfoH(); };
   addEventListener('resize', onResize2);
 
