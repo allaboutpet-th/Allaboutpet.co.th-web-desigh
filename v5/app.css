@@ -126,10 +126,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .htitle i{display:inline-block;font-style:normal;transition:transform .62s cubic-bezier(.22,1,.36,1),opacity .5s}
 .hbar{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:0 clamp(14px,2.4vw,36px) clamp(18px,3vh,32px);pointer-events:none}
 .hbar>*{pointer-events:auto}
-.hinfo{background:#fff;border:var(--line);box-shadow:var(--sh);padding:16px 18px;max-width:380px;display:grid;gap:10px}
-.hinfo h2{font:800 28px/1.1 var(--th)}
-.hinfo p{font-size:15px;line-height:1.45}
-.hinfo .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .price{font:400 34px/1 var(--disp)}
 .price small{font:600 14px/1 'Anuphan';margin-right:6px;vertical-align:middle}
 .hctl{display:grid;justify-items:end;gap:12px}
@@ -353,7 +349,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   .cartbtn{width:44px;height:44px}
   .htitle{top:38%}
   .hbar{flex-direction:column;align-items:stretch;padding-bottom:16px;gap:10px}
-  .hinfo{max-width:none;padding:12px 14px;gap:6px}.hinfo h2{font-size:22px}.hinfo p{display:none}
   .price{font-size:28px}
   .hctl{position:absolute;right:12px;top:-108px}
   .hctl .count{display:none}
@@ -468,7 +463,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   .ps .st-ring{display:none}
 }
 @media (max-width:359px){
-  .hinfo h2{font-size:19px}.price{font-size:24px}.btn{min-height:46px;padding:0 .9em;font-size:15px}
+  .price{font-size:24px}.btn{min-height:46px;padding:0 .9em;font-size:15px}
   .st-burst{width:78px}.st-ring{width:72px}
   .cell{padding:14px}.cell h3{font-size:28px}
   .bgrid{grid-template-columns:1fr}
@@ -478,7 +473,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   .pgrid{grid-template-columns:1fr}
 }
 @media (min-width:820px) and (max-height:620px){
-  .hinfo p{display:none}.hinfo{padding:12px 14px;gap:6px}.hinfo h2{font-size:22px}
   .count{font-size:64px}
   .st-eyes,.st-scrib{display:none}
   .tear{top:auto;bottom:16px}
@@ -492,7 +486,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 @media (max-width:819px) and (orientation:landscape){
   .hd{padding:8px 12px}
   .hbar{flex-direction:row;align-items:flex-end;padding-bottom:12px}
-  .hinfo{max-width:300px}.hinfo .row:first-of-type{display:none}
   .hctl{position:static}
   .tear{bottom:12px;left:50%;transform:translateX(-50%)}
   .buy{left:auto;right:12px;top:64px;bottom:12px;width:310px;overflow:auto}.buy .btn{flex:1 1 100%}.buy .th{display:none}
@@ -3231,3 +3224,17 @@ body.menu-open.has-bar .hd{top:0}
 .mnu{background:#FFF1B8}
 .br__card,.pfx__in,.pf__card{background:#FFFDF8}
 .plist__chips button:not([aria-pressed=true]){background:#FFFAEC}
+
+/* ---------- home: the price lives in a speech bubble beside the middle pack, the screen stays clear ---------- */
+.hask{min-height:48px;padding:0 18px;border:var(--line);border-radius:999px;background:#fff;color:#000;box-shadow:var(--sh);font:800 17px/1 var(--th);cursor:pointer}
+.hbub{position:absolute;z-index:6;left:calc(50% + 200 * var(--u));top:calc(50% - 190 * var(--u));width:min(330px,calc(50% - 200 * var(--u) - 14px));min-width:280px;display:grid;gap:8px;padding:16px 18px 18px;background:#fff;border:2px solid #000;border-radius:18px;box-shadow:6px 6px 0 #000;
+  opacity:0;visibility:hidden;transform:scale(.85);transform-origin:left 40%;transition:opacity .18s,transform .25s var(--spring),visibility 0s .2s}
+.hbub.on{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .25s var(--spring)}
+.hbub::before{content:"";position:absolute;left:-12px;top:56px;width:20px;height:20px;background:#fff;border-left:2px solid #000;border-bottom:2px solid #000;transform:rotate(45deg)}
+.hbub h2{font:800 26px/1.2 var(--th)}
+.hbub p{font-size:16px;line-height:1.5}
+.hbub .price{font-size:38px}
+.hbub .row{display:flex;gap:10px;flex-wrap:wrap}
+.hbub .row>*{flex:1 1 120px}
+@media(max-width:900px){.hbub{left:12px;right:12px;top:auto;bottom:16px;width:auto;min-width:0;transform-origin:50% 100%}.hbub::before{left:50%;top:-12px;margin-left:-10px;transform:rotate(135deg)}
+  .hbub p{display:none}.hbub h2{font-size:22px}.hbub .price{font-size:30px}}
