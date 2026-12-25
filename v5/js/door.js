@@ -5,7 +5,7 @@
       through the doorway into the shop page, which is mounted underneath while the doors are open. Tap to skip.
    2. Basket: while browsing (shop + product pages) a basket sits on a small counter at the bottom of the screen.
       Every pack you add flies into it and drops in; the newest packs peek over the rim. Tap it to see your boxes. */
-import { PRODUCTS } from './data.js';
+import { PRODUCTS, baht } from './data.js';
 import { thumb } from './gl.js';
 import { RM, settle, decoded } from './main.js';
 import { sfx } from './sfx.js';
