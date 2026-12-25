@@ -4,7 +4,7 @@ import { heroCfg } from './heroStore.js';
 import { RM, TOUCH, clamp, lerp, easeIO, bezier, setFlav, addToCart, subtotal, onCart, scrollY_, scrollTo, esc } from './main.js';
 import { sfx } from './sfx.js';
 import { slotHTML, wireSlots } from './banners.js';
-import { Pour, Pile, Bowl, hexRGB, starburst, ringBadge, eyesSVG, smileySVG, icon, jiggle } from './fx.js';
+import { Pour, Bowl, hexRGB, starburst, ringBadge, eyesSVG, smileySVG, icon, jiggle } from './fx.js';
 
 const SLOTS = [[0, 0, 430, 0, 0], [245, 24, 330, 4, 16], [452, 44, 312, 8, 26], [660, 80, 296, 12, 34], [860, 118, 280, 15, 40]];
 const glide = bezier(.25, .75, .2, 1), rise = bezier(.16, 1, .3, 1);
@@ -91,15 +91,6 @@ export function mountHome(app, withIntro) {
       <div class="cell c-ship"><div><h3>FREE SHIP</h3><p class="th">ส่งฟรีครบ ${baht(SHIP_FREE)}</p></div><div><div class="meter"><i id="shipBar"></i></div><p id="shipTxt"></p></div></div>
       <div class="cell c-trial"><div class="packs"><img src="${thumb('chicken')}" alt=""><img src="${thumb('salmon')}" alt=""><img src="${thumb('tuna')}" alt=""></div>
         <div class="card"><h3 style="font-size:clamp(28px,2.6vw,40px)">ยังไม่แน่ใจ ลองก่อน</h3><p>ซองทดลอง 3 สูตร ซองละ 100 ก. ราคา ${baht(99)} ให้น้องเลือกเอง</p><button class="btn btn--ink" id="trial" type="button">ใส่ชุดทดลองลงตะกร้า</button></div></div>
-    </div>
-  </section>
-  <section class="rain" id="rain" aria-label="ขนมรางวัล">
-    <div class="pin" id="rainPin">
-      <span class="edge e1">ส่วนผสมเดียว</span><span class="edge e2">ไม่เติมเกลือ</span><span class="edge e3">หักแบ่งง่าย</span><span class="edge e4">อบช้า</span>
-      <div class="rw" id="rw">${[['PILE','THE'],['TREATS','HIGHER']].map((row,ri)=>`<div class="rrow">${row.map((w,k)=>{const i=ri*2+k;return `<svg class="rword" data-i="${i}" aria-hidden="true"><defs><clipPath id="rc${i}"><path/></clipPath></defs><text class="b">${w}</text><text class="f" clip-path="url(#rc${i})">${w}</text></svg>`}).join('')}</div>`).join('')}</div>
-      <h2 class="sr">กองขนมให้สูงขึ้น</h2>
-      <canvas class="pilecv" id="pile" aria-hidden="true"></canvas>
-      <div class="rain__cta"><p id="rainHint"><span style="display:inline-block;background:#fff;color:#111;border:2px solid #111;padding:5px 10px;line-height:1.5">${TOUCH ? 'ปัดนิ้วหรือเลื่อนจอ ขนมจะร่วงลงมา' : 'ขยับเมาส์ตรงนี้ ขนมจะร่วงลงมา'}</span></p><a class="btn btn--ink" href="#shop-treat">ไปเลือกขนม</a><button class="btn" id="rainClr" type="button">เก็บกวาด</button></div>
     </div>
   </section>`;
   const $ = s => app.querySelector(s);
@@ -328,36 +319,7 @@ export function mountHome(app, withIntro) {
   fitHours();
   let hT = 0;
 
-  /* ---------- rain: words fill bottom-up with a wavy edge, treats pile up ---------- */
-  const rwords = [...app.querySelectorAll('.rword')];
-  function fitRain() { const c = document.createElement('canvas').getContext('2d'); c.font = '400 200px Anton';
-    rwords.forEach(sv => { const w = c.measureText(sv.querySelector('text').textContent).width, H = 175; sv.setAttribute('viewBox', `0 0 ${w.toFixed(0)} ${H}`); sv.dataset.w = w; sv.querySelectorAll('text').forEach(t => { t.setAttribute('y', 168); t.setAttribute('font-size', 200); }); }); }
-  fitRain();
-  const pileCanvas = $('#pile');
-  const pile = new Pile(pileCanvas, ['bone', 'drum', 'fish', 'kibble', 'bone', 'berry'], TOUCH);
-  let rainActive = false, lastTouchY = null, lastScroll = scrollY_(), autoRain = 0;
-  const rainPin = $('#rainPin');
-  const dropFromTop = (now, y = pile.H * .12) => pile.add(pile.W * (.2 + Math.random() * .6), y, now);
-  rainPin.addEventListener('pointermove', e => {
-    if (!rainActive || e.pointerType !== 'mouse') return;
-    const now = performance.now();
-    if (!pile.canAdd(now)) return;
-    const r = pileCanvas.getBoundingClientRect();
-    pile.add(e.clientX - r.left, e.clientY - r.top, now);
-  });
-  rainPin.addEventListener('touchmove', e => {
-    if (!rainActive || e.touches.length !== 1) return;
-    const y = e.touches[0].clientY;
-    if (lastTouchY == null) lastTouchY = y;
-    else if (Math.abs(y - lastTouchY) > 100 && dropFromTop(performance.now())) lastTouchY = y;
-  }, { passive: true });
-  const resetTouch = () => { lastTouchY = null; };
-  rainPin.addEventListener('touchend', resetTouch);
-  rainPin.addEventListener('touchcancel', resetTouch);
-  $('#rainClr').onclick = () => { pile.clear(); autoRain = Infinity; };
-
-  const setInfoH = () => hero.style.setProperty('--infoH', ask.offsetHeight + 'px'); setInfoH();
-  const onResize2 = () => { pour.resize(); pile.resize(); fitHours(); fitRain(); setInfoH(); };
+  const onResize2 = () => { pour.resize(); fitHours(); setInfoH(); };
   addEventListener('resize', onResize2);
 
   /* ---------- frame ---------- */
@@ -395,24 +357,6 @@ export function mountHome(app, withIntro) {
           l.style.transform = `translateY(${(1 - hT) * (120 + rr * 100)}%) scaleY(${1 + warp * .22})`; l.style.opacity = hT; l.style.color = `rgba(0,0,0,${.0 + solid})`; });
         app.querySelectorAll('.hbt').forEach((t, i) => { const k = RM ? 1 : clamp((sp - .28) * 6 - i * .35); t.style.opacity = k; t.style.transform = `translateY(${(1 - k) * 60}px) rotate(${(i % 2 ? 3 : -3) * (1 - k) + (i % 2 ? 1.5 : -1.5)}deg)`; });
         if (!RM) hls.forEach((l, i) => l.style.translate = `${Math.sin(now / 900 + i * 2) * 1.2}vw 0`), hw.style.transform = `translateY(${lerp(6, -6, sp)}vh) skewY(${Math.sin(now / 1100) * 1.2}deg)`;
-      } }
-    // rain
-    { const R = $('#rain'), r = R.getBoundingClientRect(), visible = r.top < vh && r.bottom > 0;
-      if (visible !== rainActive) {
-        rainActive = visible;
-        lastScroll = scrollY_();
-        resetTouch();
-        if (!visible) pile.clear();
-      }
-      if (rainActive) { const sp = clamp(-r.top / (R.offsetHeight - vh) + .25);
-        rwords.forEach((sv, i) => { const T = clamp((sp - [.05, .09, .13, .3][i]) / .32), w = +sv.dataset.w, H = 175, top = H * (1.05 - T * 1.15), path = [`M0 ${H + 10}`];
-          for (let x = 0; x <= w + 20; x += 20) path.push(`L${x} ${(top + Math.sin(x / 55 + now / 400 + i) * 7).toFixed(1)}`); path.push(`L${w + 20} ${H + 10}Z`); sv.querySelector('clipPath path').setAttribute('d', path.join('')); });
-        if (TOUCH) {
-          const y = scrollY_();
-          if (Math.abs(y - lastScroll) > 180 && dropFromTop(now)) lastScroll = y;
-        }
-        if (!RM && autoRain < pile.autoLimit && r.top < vh * .3 && dropFromTop(now, -20)) autoRain++;
-        pile.frame(dt, now);
       } }
     // tide edge
     { const tf = app.querySelector('#tideF'); if (tf && ir.top < vh && ir.top > -200) { const pts = []; for (let x = 0; x <= 1440; x += 40) pts.push([x, 110 + Math.sin(x / 140 + now / 700) * 26 + Math.sin(x / 61 - now / 500) * 10]);
