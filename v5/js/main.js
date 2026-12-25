@@ -17,7 +17,7 @@ import { mountAuth, me, firstName, initial } from './auth.js';
 import { mountCart, mountCheckout, mountDone } from './boxes.js';
 import { mountAdmin, staffEgg } from './admin.js';
 import { mountDeskPage } from './deskPage.js';
-import { shopDoors, basket, basketTarget } from './door.js';
+import { shopDoors } from './door.js';
 import { sfx, setSound, soundOn } from './sfx.js';
 import { mountSpinPage } from './spinPage.js';
 import { lite, setLite } from './perf.js';
@@ -73,7 +73,7 @@ export function addToCart(id, s = 0, q = 1, fromEl) {
   toast(`ใส่ตะกร้าแล้ว: ${p.th} ${p.sizes[s][0]} × ${q}`);
 }
 function flyTo(el, src, cb) {
-  const a = el.getBoundingClientRect(), b = (basketTarget() || $('#cartBtn')).getBoundingClientRect();
+  const a = el.getBoundingClientRect(), b = $('#cartBtn').getBoundingClientRect();
   const img = new Image(); img.src = src; img.className = 'fly'; img.alt = ''; document.body.appendChild(img);
   const w = 80, x0 = a.left + a.width / 2 - w / 2, y0 = a.top + a.height / 2 - w * .6;
   const dx = b.left + b.width / 2 - w / 2 - x0, dy = b.top + b.height / 2 - w * .6 - y0;
@@ -228,7 +228,6 @@ async function go() {
   // the shop door plays once per visit; after that (and always in rush mode) pages wipe or fade
   let door = false; if (r.v === 'shop' && !first && !FAST) { try { door = !sessionStorage.getItem('aap-door'); sessionStorage.setItem('aap-door', '1'); } catch {} }
   const run = cur?.noWipe?.(r) ? (c, mid) => mid() : door ? shopDoors : FAST ? quick : wipe;
-  if (r.v !== 'shop' && r.v !== 'product') basket(false);
   transit = !first;
   await run(colorOf(r), async () => {
     closeMenuNow(); cur?.destroy?.(); window.scrollTo(0, 0); lenis?.scrollTo(0, { immediate: true });
@@ -236,7 +235,6 @@ async function go() {
     setFlav(colorOf(r));
     cur = r.v === 'admin' ? mountAdmin(app, r.tab) : r.v === 'desk' ? mountDeskPage(app) : r.v === 'spin' ? mountSpinPage(app) : r.v === 'cart' ? mountCart(app) : r.v === 'checkout' ? mountCheckout(app) : r.v === 'done' ? mountDone(app, r.no) : r.v === 'profile' ? mountProfile(app) : r.v === 'promos' ? mountPromos(app) : r.v === 'stores' ? mountStores(app) : r.v === 'events' ? mountEvents(app) : r.v === 'auth' ? mountAuth(app, r.m) : r.v === 'product' ? mountProduct(app, r.id) : r.v === 'shop' ? mountShop(app, r.f, r.b) : mountHome(app, first && !RM);
     if (!first) cur.enter?.();
-    basket(r.v === 'shop' || r.v === 'product');
     cur.key = JSON.stringify(r);
     document.title = r.v === 'admin' ? 'หลังร้าน | ALLABOUTPET' : r.v === 'desk' ? 'วงล้อ 12.12 พนักงาน | ALLABOUTPET' : r.v === 'spin' ? '12.12 Spin & Win | ALLABOUTPET' : r.v === 'cart' ? 'ตะกร้าของฉัน | ALLABOUTPET' : r.v === 'checkout' ? 'ชำระเงิน | ALLABOUTPET' : r.v === 'done' ? 'สั่งซื้อสำเร็จ | ALLABOUTPET' : r.v === 'profile' ? 'โปรไฟล์ของฉัน | ALLABOUTPET' : r.v === 'promos' ? 'โปรโมชั่น | ALLABOUTPET' : r.v === 'stores' ? 'สาขาของเรา | ALLABOUTPET' : r.v === 'events' ? 'กิจกรรมของเรา | ALLABOUTPET' : r.v === 'auth' ? (me() ? 'บัญชีของฉัน' : r.m === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก') + ' | ALLABOUTPET' : r.v === 'product' ? `${byId(r.id).th} | ALLABOUTPET` : r.v === 'shop' ? 'ร้านค้า | ALLABOUTPET' : 'ALLABOUTPET อาหารสัตว์อบช้า';
     if (!first) $('#app').focus({ preventScroll: true });

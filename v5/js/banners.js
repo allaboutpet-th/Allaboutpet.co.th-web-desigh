@@ -28,7 +28,6 @@ const SEED = [
   { id: 'home-1212', slot: 'home', layout: 'card', tag: '12.12', title: '12.12 SPIN & WIN', sub: 'ซื้อที่สาขาครบ ฿1,212 พนักงานหมุนวงล้อให้ ลุ้นแต้ม LINE และของรางวัลทุกบิล', cta: 'ดูสาขาใกล้คุณ', href: '#stores', color: '#F1CD7E', active: true, ends: '2026-12-12', sort: 0, packs: ['chicken', 'salmon', 'tuna'] },
   { id: 'home-promo', slot: 'home', layout: 'card', tag: 'SALE', title: 'ลดสูงสุด 25%', sub: 'รวมโค้ดส่วนลดทุกแบรนด์ กดรับแล้วใช้ตอนชำระเงิน', cta: 'ดูโปรทั้งหมด', href: '#promos', color: '#E9B4CA', active: true, sort: 1, packs: ['senior', 'duck', 'bonito'] },
   { id: 'home-new', slot: 'home', layout: 'card', tag: 'NEW', title: 'สมาชิกใหม่ลด ฿100', sub: 'สมัครฟรี รับคูปองออเดอร์แรก และเก็บแต้มทุกครั้งที่ซื้อ', cta: 'สมัครสมาชิก', href: '#signup', color: '#FFE38A', active: true, sort: 2, packs: ['puppy', 'lamb'] },
-  { id: 'shop-treat', slot: 'shop', layout: 'card', tag: 'TREATS', title: 'ขนมอบช้า ส่วนผสมเดียว', sub: 'หักแบ่งง่าย ไม่เติมเกลือ ใช้ฝึกหรือให้เป็นรางวัล', cta: 'ดูขนมทั้งหมด', href: '#shop-treat', color: '#FFD6E7', active: true, sort: 0, packs: ['jerky', 'crisps', 'dental'] },
 ];
 
 const LK = 'aap-banners';
@@ -44,7 +43,8 @@ export async function fetchBanners(ms = 3500) {
 }
 const fromRow = r => ({ id: r.id, slot: r.slot, title: r.title, sub: r.sub || '', cta: r.cta || '', href: r.href || '', img: r.img || '', imgM: r.img_m || '', tag: r.tag || '', layout: r.layout || 'card', packs: r.packs || [], color: r.color || '', active: r.active, starts: r.starts || '', ends: r.ends || '', sort: r.sort || 0, by: r.updated_by, at: r.updated_at });
 
-export const allBanners = () => (bannerCloud() ? LIST : local() ?? SEED).slice().sort((a, b) => a.slot.localeCompare(b.slot) || a.sort - b.sort || a.id.localeCompare(b.id));
+/* the shop-page treat banner was taken off (too busy for older customers); the stored copy may still list it */
+export const allBanners = () => (bannerCloud() ? LIST : local() ?? SEED).filter(b => b.id !== 'shop-treat').sort((a, b) => a.slot.localeCompare(b.slot) || a.sort - b.sort || a.id.localeCompare(b.id));
 export const isLive = (b, d = today()) => b.active && (!b.starts || b.starts <= d) && (!b.ends || d <= b.ends);
 export const liveFor = slot => allBanners().filter(b => b.slot === slot && isLive(b));
 export const seedBanners = () => structuredClone(SEED);
