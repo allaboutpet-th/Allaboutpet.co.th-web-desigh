@@ -4,6 +4,7 @@ import { heroCfg } from './heroStore.js';
 import { RM, TOUCH, clamp, lerp, easeIO, bezier, setFlav, addToCart, subtotal, onCart, scrollY_, scrollTo, esc } from './main.js';
 import { sfx } from './sfx.js';
 import { slotHTML, wireSlots } from './banners.js';
+import { card, bindAdd } from './shop.js';
 import { Pour, Bowl, hexRGB, starburst, ringBadge, eyesSVG, smileySVG, icon, jiggle } from './fx.js';
 
 const SLOTS = [[0, 0, 430, 0, 0], [245, 24, 330, 4, 16], [452, 44, 312, 8, 26], [660, 80, 296, 12, 34], [860, 118, 280, 15, 40]];
@@ -51,6 +52,8 @@ export function mountHome(app, withIntro) {
     <div class="hbub" id="hBub" role="group" aria-label="ราคาสินค้า"><h2 id="hTh"></h2><p id="hBlurb"></p><span class="price" id="hPrice"></span>
       <div class="row"><button class="btn btn--ink" id="hAdd" type="button">ใส่ตะกร้า</button><a class="btn" id="hMore" href="#">ดูรายละเอียด</a></div></div>
   </section>
+  <section class="hshelf" id="hshelf" aria-label="สินค้า Hill's"><h2>HILL'S <span>เลือกดูได้เลย</span></h2>
+    <div class="hshelf__grid">${PRODUCTS.filter(p => p.brand === 'hills').map(card).join('')}</div></section>
   <canvas class="pourcv" id="pour" aria-hidden="true"></canvas>
   <section class="inside" id="inside" aria-label="ในถุงมีอะไร">
     <svg class="tide" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path id="tideF" fill="#000"/><path id="tideR" fill="none" stroke="var(--flav)" stroke-width="5"/></svg>
@@ -89,6 +92,7 @@ export function mountHome(app, withIntro) {
   </section>`;
   const $ = s => app.querySelector(s);
   wireSlots(app, RM);
+  bindAdd($('#hshelf'));
 
   /* ---------- state ---------- */
   let pos = withIntro && !RM ? -2.6 : 1, target = 1, tw = null, revealRun = null, autoOn = !RM, lastAct = withIntro && !RM ? Infinity : performance.now(), live = 1;
