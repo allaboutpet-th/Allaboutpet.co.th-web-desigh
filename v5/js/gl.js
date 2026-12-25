@@ -256,10 +256,11 @@ export function clear() { renderer.clear(); }
 /* ---------- 3D thumbnails for cards ---------- */
 const thumbs = {};
 /* drop cached pouch art after a product is edited in the back office */
-export function forget(id) { delete texCache[id]; delete kitCache[id]; delete thumbs[id + 'true']; delete thumbs[id + 'false']; }
-export function thumb(id, back = false) {
-  const key = id + back; if (thumbs[key]) return thumbs[key];
-  const p = byId(id), k = usesKit(p) ? kitFor(id) : null, url = shot(p, back, k);
+export function forget(id) { delete texCache[id]; delete kitCache[id]; delete thumbs[id + 'true']; delete thumbs[id + 'false']; delete thumbs[id + 'falsefront']; }
+/* front: the pack faces the customer squarely (shop cards); otherwise it stands at its usual angle */
+export function thumb(id, back = false, front = false) {
+  const key = id + back + (front ? 'front' : ''); if (thumbs[key]) return thumbs[key];
+  const p = byId(id), k = usesKit(p) ? kitFor(id) : null, url = shot(p, back, k, front);
   if (!k || kitCache[id] === k) thumbs[key] = url; // not cached while the photo is still loading
   return url;
 }
@@ -270,11 +271,11 @@ export function previewThumb(p, back = false) {
   k.traverse(o => { if (o.isMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.map?.dispose(); m.dispose(); }); } });
   return url;
 }
-function shot(p, back, kit) {
+function shot(p, back, kit, front) {
   const W = 360, H = 460;
   const r2 = thumb.r || (thumb.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }));
   r2.setSize(W, H, false); r2.setPixelRatio(1); r2.outputColorSpace = THREE.SRGBColorSpace;
-  const sc = new THREE.Scene(); sc.environment = scene.environment; sc.add(new THREE.AmbientLight(0xffffff, .55));
+  const sc = new THREE.Scene(); sc.environment = scene.environment; sc.add(new THREE.AmbientLight(0xffffff, front ? 1.05 : .55));
   const l = new THREE.DirectionalLight(0xffffff, 1.1); l.position.set(-.6, .9, 1.4); sc.add(l);
   const cam = new THREE.PerspectiveCamera(30, W / H, .1, 50); cam.position.set(0, .05, 3.6);
   const grp = new THREE.Group(); let mats = [];
@@ -282,7 +283,7 @@ function shot(p, back, kit) {
   else { const t = textures(p.id), g = pouchGeo(p.shape);
     const m = map => new THREE.MeshPhysicalMaterial({ map, roughness: .42, clearcoat: .7, clearcoatRoughness: .28, envMapIntensity: .5 });
     mats = [m(t.f), m(t.b)]; grp.add(new THREE.Mesh(g.f, mats[0]), new THREE.Mesh(g.b, mats[1])); }
-  grp.rotation.set(.06, (back ? Math.PI : 0) - .32, back ? -.05 : .05); grp.scale.setScalar(1.36 / (kit ? KIT_H : p.shape.h)); sc.add(grp);
+  if (front) grp.rotation.y = back ? Math.PI : 0; else grp.rotation.set(.06, (back ? Math.PI : 0) - .32, back ? -.05 : .05); grp.scale.setScalar(1.36 / (kit ? KIT_H : p.shape.h)); sc.add(grp);
   r2.render(sc, cam); const url = r2.domElement.toDataURL('image/png');
   grp.remove(kit); mats.forEach(m => m.dispose()); return url;
 }
