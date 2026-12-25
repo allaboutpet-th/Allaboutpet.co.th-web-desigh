@@ -3212,3 +3212,14 @@ body.menu-open.has-bar .hd{top:0}
 .cap{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.6);overflow:auto}
 .cap__p{display:grid;gap:12px;width:min(460px,100%);padding:24px;background:#fff;border:var(--line);box-shadow:8px 8px 0 #000}
 .cap__p h2,.cap__p p{margin:0}
+/* product editor: preview keeps the left column, every section stays in the wide right one */
+.ped .adr__p{width:min(920px,100%)}
+.ped__f>*{min-width:0}
+.ped__f .fl input,.ped__f .fl textarea,.ped__f .psz input{width:100%;font-size:16px}
+.ped__f textarea{min-height:110px}
+.ped__f .fl5{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+@media (min-width:900px){.ped__f{grid-template-columns:200px minmax(0,1fr)}.ped__f>.ped__pv{grid-column:1;grid-row:1/span 6}.ped__f>.ped__g,.ped__f>.ped__live{grid-column:2}}
+@media (max-width:640px){.ped__f{padding-left:10px;padding-right:10px}.ped__f .ped__g{padding:10px}
+  .ped__f .psz__h,.ped__f .psz__r{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px 34px}
+  .ped__f .fl5{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ped__f .swt__c{width:auto;min-width:max-content;padding-right:8px;white-space:nowrap}
