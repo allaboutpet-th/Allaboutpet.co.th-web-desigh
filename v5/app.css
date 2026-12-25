@@ -3,7 +3,7 @@
    PICTURE: one real-time 3D pouch that travels hero arc -> flips through the story -> lands in its bento cell
    COLOUR and TYPE: each recipe floods the stage (yolk, salmon, pea, sea, berry) over pure white and pure black; Anton caps + Kanit 800 Thai, Anuphan body
    LAYOUT: full-bleed colour stages, 2px black rules, hard offset shadows, bento grid cells of different sizes */
-:root{--flav:#F1CD7E;--rv:transparent;--ink:#000;--paper:#FFFCF6;--cream:#F4ECDD;--stage:color-mix(in oklab,var(--flav) 56%,var(--cream));--stage-rv:color-mix(in oklab,var(--rv) 56%,var(--cream));--line:2px solid #000;--line-in:1.5px solid #000;--sh:3px 3px 0 #000;
+:root{--flav:#F1CD7E;--rv:transparent;--ink:#000;--paper:#FBF3E1;--cream:#F4ECDD;--stage:color-mix(in oklab,var(--flav) 56%,var(--cream));--stage-rv:color-mix(in oklab,var(--rv) 56%,var(--cream));--line:2px solid #000;--line-in:1.5px solid #000;--sh:3px 3px 0 #000;
   --ease:cubic-bezier(.22,.9,.24,1);--spring:cubic-bezier(.34,1.56,.64,1);
   --u:min(100vw/1440,100vh/900);--disp:'Anton',Impact,'Kanit',sans-serif;--th:'Kanit','Anuphan',sans-serif;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
@@ -2977,10 +2977,10 @@ body.menu-open.has-bar .hd{top:0}
 /* ===================== #events: walk through the shop's past events ===================== */
 .evx{background:var(--paper)}
 .evx__walk{position:relative;height:calc(var(--laps,5) * 100svh)}
-.evx__pin{position:sticky;top:0;height:100svh;overflow:hidden;background:#F6EEDF}
+.evx__pin{position:sticky;top:0;height:100svh;overflow:hidden;background:#B7CBAD}
 .evx__cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
 .evx__cv.drag{cursor:grabbing}
-.evx__veil{position:absolute;inset:0;background:#F6EEDF;pointer-events:none}
+.evx__veil{position:absolute;inset:0;background:#B7CBAD;pointer-events:none}
 .evx__ui{position:absolute;inset:0;pointer-events:none}
 .evx__ui>*{pointer-events:auto}
 .evx .m{display:inline-block;overflow:hidden;vertical-align:bottom}.evx .m>span{display:inline-block}
@@ -2991,7 +2991,7 @@ body.menu-open.has-bar .hd{top:0}
 .evx__ar:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
 .evx__ar:focus-visible{outline:3px solid #000;outline-offset:3px}
 .evx__hint{position:absolute;right:calc(28*var(--u));bottom:calc(200*var(--u));margin:0;display:grid;justify-items:end;gap:2px;font:700 max(12px,calc(13*var(--u)))/1.5 var(--th)}
-.evx__hint .m>span{background:#fff;border:var(--line-in);padding:2px 10px}
+.evx__hint .m>span{background:#fff;border:var(--line-in);padding:3px 12px;font-size:15px}
 .evx__cap{position:absolute;left:calc(26*var(--u));bottom:calc(26*var(--u));display:grid;justify-items:start;gap:calc(8*var(--u))}
 .evx__k{margin:0;font:800 max(12px,calc(14*var(--u)))/1.2 var(--th);letter-spacing:.04em}
 .evx__cap .evx__k>span{background:#000;color:#fff;padding:4px 10px}
@@ -3212,3 +3212,18 @@ body.menu-open.has-bar .hd{top:0}
   .ped__f .psz__h,.ped__f .psz__r{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px 34px}
   .ped__f .fl5{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ped__f .swt__c{width:auto;min-width:max-content;padding-right:8px;white-space:nowrap}
+
+/* ---------- softer colour in place of bright white on the customer pages ----------
+   Cream surfaces cut glare, sage behind the product grid separates the cards, black text stays high-contrast. */
+.bbar{background:#F1E6CE}
+.tools{background:#CDE3BC}
+.bt,.chips button,.tools input,.tools select,.fbtn,.dd__btn,.pp button{background-color:#FFFAEC}
+.chips button[aria-pressed=true],.pp button[aria-pressed=true]{background-color:#000}
+.pgrid,.related{background:#BFD3B2}
+.pc{background:#FFF8E7}
+.pc .img{background:#F3E8D0}
+.pc .meta,.pc .en,.pc .price small{color:#4A463E}
+.plist{background:#F1E6CE}
+.mnu{background:#FBF0D6}
+.br__card,.pfx__in,.pf__card{background:#FFF8E7}
+.plist__chips button:not([aria-pressed=true]){background:#FFFAEC}

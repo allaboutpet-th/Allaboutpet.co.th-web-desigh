@@ -53,7 +53,7 @@ function labelTex(e) {
   const d = thDate(e.date); c.fillStyle = e.color || '#F1CD7E'; c.fillRect(30, 30, Math.max(150, c.measureText(d).width + 40), 56);
   c.fillStyle = '#000'; c.font = '700 34px Kanit, sans-serif'; c.fillText(d || 'กิจกรรม', 46, 70);
   c.font = '800 54px Kanit, sans-serif'; wrap(c, e.title, W - 90).slice(0, 2).forEach((l, i) => c.fillText(l, 34, 150 + i * 60));
-  c.font = '500 32px Kanit, sans-serif'; c.fillStyle = 'rgba(0,0,0,.65)'; c.fillText(e.place || '', 34, 258);
+  c.font = '600 36px Kanit, sans-serif'; c.fillStyle = '#222'; c.fillText(e.place || '', 34, 258);
   return canvasTex(cv);
 }
 function radial(inner, a0, size = 256) { const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d'), g = c.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
@@ -118,21 +118,21 @@ export function mountEvents(app) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); } catch { walk.remove(); return { destroy() { sheetClose?.(); } }; }
   renderer.setPixelRatio(dpr(2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const scene = new THREE.Scene(), WALL = 0xF6EEDF; scene.background = new THREE.Color(WALL); scene.fog = new THREE.Fog(WALL, 10, 44);
+  const scene = new THREE.Scene(), WALL = 0xB7CBAD; scene.background = new THREE.Color(WALL); scene.fog = new THREE.Fog(WALL, 10, 44);
   const cam = new THREE.PerspectiveCamera(56, 1, .05, 100);
   const mats = [], geos = [], texs = [];
   const keep = (m, g, t) => { if (m) mats.push(m); if (g) geos.push(g); if (t) texs.push(t); };
   const mesh = (g, m) => { keep(m, g, m.map); return new THREE.Mesh(g, m); };
   /* walls with the site's faint grid, floor, ceiling */
-  const ow = mesh(new THREE.CylinderGeometry(R, R, H, 160, 1, true), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#EFE3CC'], [.22, '#F8F0E1'], [.6, '#F8F0E1'], [.9, '#F3E7D2'], [1, '#E8D8BC']], 512, 512, 64), side: THREE.BackSide }));
+  const ow = mesh(new THREE.CylinderGeometry(R, R, H, 160, 1, true), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#ABC2A2'], [.22, '#BDD1B3'], [.6, '#BDD1B3'], [.9, '#B2C7A8'], [1, '#9FB595']], 512, 512, 64), side: THREE.BackSide }));
   ow.material.map.wrapS = THREE.RepeatWrapping; ow.material.map.repeat.set(28, 1); ow.position.y = H / 2; scene.add(ow);
-  const iw = mesh(new THREE.CylinderGeometry(RIN, RIN, H, 120, 1, true), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#F2E8D6'], [.3, '#FCF7EE'], [.8, '#FAF2E5'], [1, '#EBDCC2']], 512, 512, 64) }));
+  const iw = mesh(new THREE.CylinderGeometry(RIN, RIN, H, 120, 1, true), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#B4C9AA'], [.3, '#C6D8BC'], [.8, '#C0D3B6'], [1, '#A6BC9C']], 512, 512, 64) }));
   iw.material.map.wrapS = THREE.RepeatWrapping; iw.material.map.repeat.set(19, 1); iw.position.y = H / 2; scene.add(iw);
   { const fc = document.createElement('canvas'); fc.width = fc.height = 1024; const c = fc.getContext('2d'), g = c.createRadialGradient(512, 512, 512 * RIN / R, 512, 512, 512);
-    g.addColorStop(0, '#E9D3AE'); g.addColorStop(.55, '#F1DFC0'); g.addColorStop(1, '#EAD3AF'); c.fillStyle = g; c.fillRect(0, 0, 1024, 1024);
+    g.addColorStop(0, '#C99F69'); g.addColorStop(.55, '#D9B585'); g.addColorStop(1, '#C9A06C'); c.fillStyle = g; c.fillRect(0, 0, 1024, 1024);
     c.strokeStyle = 'rgba(0,0,0,.06)'; c.lineWidth = 2; for (let k = 0; k < 72; k++) { const a = k / 72 * TAU; c.beginPath(); c.moveTo(512 + Math.cos(a) * 512 * RIN / R, 512 + Math.sin(a) * 512 * RIN / R); c.lineTo(512 + Math.cos(a) * 512, 512 + Math.sin(a) * 512); c.stroke(); }
     const fl = mesh(new THREE.CircleGeometry(R, 160), new THREE.MeshBasicMaterial({ map: canvasTex(fc) })); fl.rotation.x = -Math.PI / 2; scene.add(fl); }
-  const ce = mesh(new THREE.CircleGeometry(R, 120), new THREE.MeshBasicMaterial({ color: 0xF8F1E4, side: THREE.BackSide })); ce.rotation.x = -Math.PI / 2; ce.position.y = H; scene.add(ce);
+  const ce = mesh(new THREE.CircleGeometry(R, 120), new THREE.MeshBasicMaterial({ color: 0xDCE7D3, side: THREE.BackSide })); ce.rotation.x = -Math.PI / 2; ce.position.y = H; scene.add(ce);
   /* a colour stripe along the foot of both walls, like the site's borders */
   const strip = (r, side) => { const s = mesh(new THREE.CylinderGeometry(r, r, .16, 160, 1, true), new THREE.MeshBasicMaterial({ color: 0x111111, side })); s.position.y = .08; scene.add(s); };
   strip(R - .01, THREE.BackSide); strip(RIN + .01, THREE.FrontSide);
