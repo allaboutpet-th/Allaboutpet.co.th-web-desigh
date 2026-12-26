@@ -58,7 +58,9 @@ export function mountProduct(app, id) {
   /* magnifier: the photo grows around the point under the mouse; on a phone a tap zooms and a drag looks around */
   const zoom = $('#zoom'), pic = $('#pic');
   const aim = e => { const r = zoom.getBoundingClientRect(); pic.style.transformOrigin = `${clamp((e.clientX - r.left) / r.width) * 100}% ${clamp((e.clientY - r.top) / r.height) * 100}%`; };
-  const zoomed = on => zoom.classList.toggle('on', on);
+  /* the big file is fetched only when someone zooms, then stays in place */
+  const sharpen = () => { const i = shots.indexOf(pic.getAttribute('src')), big = p.pack?.zoom?.[i]; if (i < 0 || !big) return; const im = new Image(); im.onload = () => { if (pic.getAttribute('src') === shots[i]) pic.src = big; }; im.src = big; };
+  const zoomed = on => { zoom.classList.toggle('on', on); if (on) sharpen(); };
   let from = null;
   zoom.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { aim(e); zoomed(true); } else if (zoom.classList.contains('on')) aim(e); });
   zoom.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') zoomed(false); });
