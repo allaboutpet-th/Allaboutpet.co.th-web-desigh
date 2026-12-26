@@ -211,6 +211,35 @@ async function staff(env, request, ip) {
   }
 }
 
+/* ---------- promo board: pictures for the site's #promos page (public to read, store code to change) ---------- */
+const BOARD_MAX = 24;
+let boardReady = false;
+async function board(env) {
+  if (!boardReady) await env.DB.prepare('create table if not exists board (id text primary key, img text not null, title text not null, sort integer not null, at integer not null)').run();
+  boardReady = true;
+  return env.DB;
+}
+async function boardImg(env, id) {
+  const row = await (await board(env)).prepare('select img from board where id = ?1').bind(id).first();
+  const m = /^data:(image\/(?:webp|jpeg));base64,(.+)$/.exec(row?.img || '');
+  if (!m) return new Response('not found', { status: 404 });
+  return new Response(Uint8Array.from(atob(m[2]), c => c.charCodeAt(0)), { headers: { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' } });
+}
+async function boardWrite(env, b) {
+  const db = await board(env), title = v => String(v ?? '').trim().slice(0, 80);
+  if (b?.add) {
+    const img = String(b.add.img || '');
+    need(img.length <= 800000 && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(img), 'ไฟล์รูปไม่ถูกต้องหรือใหญ่เกินไป');
+    const { n, top } = await db.prepare('select count(*) n, coalesce(min(sort), 0) top from board').first();
+    need(n < BOARD_MAX, `ใส่ได้ไม่เกิน ${BOARD_MAX} รูป ลบรูปเก่าก่อน`);
+    await db.prepare('insert into board (id, img, title, sort, at) values (?1, ?2, ?3, ?4, ?5)').bind(crypto.randomUUID(), img, title(b.add.title), top - 1, Date.now()).run();
+  } else if (b?.title) await db.prepare('update board set title = ?2 where id = ?1').bind(String(b.title.id), title(b.title.title)).run();
+  else if (b?.del) await db.prepare('delete from board where id = ?1').bind(String(b.del)).run();
+  else if (Array.isArray(b?.order) && b.order.length <= BOARD_MAX) for (const [i, id] of b.order.entries()) await db.prepare('update board set sort = ?2 where id = ?1').bind(String(id), i).run();
+  else throw new Bad('bad request');
+  return { ok: true };
+}
+
 export async function handle(request, env) {
   const url = new URL(request.url), origin = request.headers.get('Origin') || '';
   const head = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin' };
@@ -219,13 +248,16 @@ export async function handle(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: head });
   const ip = request.headers.get('CF-Connecting-IP') || '', route = request.method + ' ' + url.pathname;
   try {
-    const body = async () => { const t = await request.text(); need(t.length < 20000, 'ข้อมูลใหญ่เกินไป', 413); try { return JSON.parse(t); } catch { throw new Bad('ข้อมูลไม่ถูกต้อง'); } };
+    const body = async (max = 20000) => { const t = await request.text(); need(t.length < max, 'ข้อมูลใหญ่เกินไป', 413); try { return JSON.parse(t); } catch { throw new Bad('ข้อมูลไม่ถูกต้อง'); } };
     if (route === 'GET /pub') {
       const t = url.searchParams.get('t');
       need(Object.hasOwn(Q, t), 'bad request');
       const copy = await snap(env, t);
       return copy ? out(copy) : out({ error: 'no copy yet' }, 404);
     }
+    if (route === 'GET /board') return out({ items: (await (await board(env)).prepare('select id, title, at from board order by sort, at desc').all()).results });
+    if (route === 'GET /board/img') return await boardImg(env, url.searchParams.get('id') || '');
+    if (route === 'POST /staff/board') { await staff(env, request, ip); return out(await boardWrite(env, await body(900000))); }
     if (route === 'POST /order') return out(await createOrder(env, await body(), ip));
     if (route === 'GET /order') {
       const o = await env.DB.prepare('select * from orders where no = ?1 and key = ?2').bind(url.searchParams.get('no') || '', url.searchParams.get('key') || '').first();

@@ -26,7 +26,7 @@ export function mountBanners(M, o) {
     const all = allBanners(), d = today();
     M().innerHTML = o.bar('แบนเนอร์', ed() ? `<div class="adm__tools"><button type="button" class="abtn y" id="bnAdd">${o.ic('M12 5v14M5 12h14')}เพิ่มแบนเนอร์</button></div>` : '') + `
       <p class="bad__where">${shared ? '<b class="bad__ok">✓ เชื่อม Supabase</b> ทุกเครื่องและลูกค้าทุกคนเห็นแบนเนอร์เดียวกัน' : needSql
-        ? '<b class="bad__warn">ยังไม่ได้รัน SQL แบนเนอร์</b> ตอนนี้แก้ได้แต่เห็นแค่เครื่องนี้ ให้ผู้ดูแลรัน <code>supabase/migrations/20261211000000_banners.sql</code> ใน Supabase ก่อน'
+        ? '<b class="bad__warn">ตอนนี้บันทึกได้เฉพาะเครื่องนี้</b> ลูกค้ายังไม่เห็นสิ่งที่แก้ (รอระบบหลักพร้อม)'
         : 'โหมดเครื่องเดียว: แบนเนอร์เก็บในเบราว์เซอร์นี้'}</p>
       ${shared && o.canEdit && !isManager() ? `<form class="bad__pin" id="bnPin"><b>ใส่ PIN ผู้จัดการเพื่อแก้แบนเนอร์</b><input id="bnPinI" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN ผู้จัดการ" aria-label="PIN ผู้จัดการ"><button class="abtn y" type="submit">ปลดล็อก</button><span class="ped__sum" id="bnPinE" role="alert"></span></form>` : ''}
       ${shared && !all.length && ed() ? `<p class="bad__empty">ยังไม่มีแบนเนอร์ <button type="button" class="abtn" id="bnSeed">ใส่แบนเนอร์ตัวอย่าง 6 อัน</button></p>` : ''}

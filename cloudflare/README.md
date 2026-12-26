@@ -5,6 +5,8 @@ Supabase ยังเป็นตัวหลัก Worker `aap-fallback` + ฐ�
 - เก็บสำเนาราคา แบนเนอร์ หน้าแรก กิจกรรม และแพ็ก (ดึงใหม่ทุก 15 นาทีเมื่อ Supabase ตอบ)
 - รับออเดอร์เลข `CF-…` ระหว่างที่ Supabase ใช้ไม่ได้ พนักงานดูที่ หลังร้าน → ออเดอร์ LINE → ออเดอร์สำรอง
 
+- รูปบนหน้าโปรโมชั่น (ตาราง `board` สร้างเองครั้งแรก) `GET /board`, `GET /board/img` เปิดสาธารณะ `POST /staff/board` ต้องใช้รหัสร้าน
+
 **ต้องตั้งเอง 1 ครั้ง:** Cloudflare dashboard → Workers & Pages → `aap-fallback` → Settings → Variables and Secrets →
 เพิ่ม Secret ชื่อ `STAFF_CODE` (8 ตัวขึ้นไป) ถ้าไม่ตั้ง จะดูออเดอร์สำรองไม่ได้
 
