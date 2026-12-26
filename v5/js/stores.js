@@ -1,40 +1,27 @@
 /* ---------- stores: "ME" -> a line you drive by scrolling, zig-zagging through 4 branches ----------
-   Branch data and maps are simulated (drawn here as SVG); swap in real ones before launch. */
-import { RM, clamp, lerp, esc, scrollY_ } from './main.js';
+   Branch data comes from the old site; maps are OpenStreetMap. */
+import { RM, TOUCH, clamp, lerp, esc, scrollY_ } from './main.js';
 import { icon, starburst } from './fx.js';
 
 export const STORES = [
-  { id: 'ari', en: 'ARI', th: 'สาขาอารีย์', area: 'อารีย์ กรุงเทพฯ', addr: 'ซอยอารีย์ 4 ถนนพหลโยธิน แขวงสามเสนใน เขตพญาไท กรุงเทพฯ 10400', open: [9, 21], tel: '02-000-0001', color: '#F1CD7E', tags: ['ส่งด่วนรัศมี 5 กม.', 'สั่งออนไลน์ รับที่ร้าน', 'ที่จอดรถ 3 คัน'], note: 'สาขาแรกของเรา มีมุมชิมขนมให้น้องลองก่อนซื้อ', seed: 3 },
-  { id: 'thonglor', en: 'THONGLOR', th: 'สาขาทองหล่อ', area: 'ทองหล่อ กรุงเทพฯ', addr: 'ซอยทองหล่อ 13 ถนนสุขุมวิท 55 แขวงคลองตันเหนือ เขตวัฒนา กรุงเทพฯ 10110', open: [10, 22], tel: '02-000-0002', color: '#FF7A6B', tags: ['พาน้องเข้าร้านได้', 'ชั่งน้ำหนักฟรี', 'สั่งออนไลน์ รับที่ร้าน'], note: 'พาน้องมาชั่งน้ำหนัก แล้วให้พนักงานช่วยคำนวณปริมาณอาหาร', seed: 11 },
-  { id: 'bangna', en: 'BANGNA', th: 'สาขาบางนา', area: 'บางนา กรุงเทพฯ', addr: 'ถนนบางนา-ตราด กม. 3 แขวงบางนาใต้ เขตบางนา กรุงเทพฯ 10260', open: [9, 20], tel: '02-000-0003', color: '#90C0DF', tags: ['คลังสินค้าใหญ่สุด', 'ส่งภายในวัน', 'ที่จอดรถกว้าง'], note: 'สต็อกครบทุกสูตรทุกขนาด สั่งก่อนบ่ายสองส่งถึงภายในวัน', seed: 23 },
-  { id: 'nimman', en: 'NIMMAN', th: 'สาขานิมมาน', area: 'นิมมานเหมินท์ เชียงใหม่', addr: 'ถนนนิมมานเหมินท์ ซอย 9 ตำบลสุเทพ อำเภอเมือง เชียงใหม่ 50200', open: [10, 21], tel: '053-000-004', color: '#ABDC93', tags: ['สาขาแรกนอกกรุงเทพฯ', 'พาน้องเข้าร้านได้', 'ส่งทั่วเชียงใหม่'], note: 'ส่งฟรีในตัวเมืองเชียงใหม่เมื่อซื้อครบ ฿990', seed: 37 },
+  { id: 'chula', en: 'CHULA', th: 'สาขาจุฬา', addr: 'โรงพยาบาลสัตว์จุฬา', open: [8, 16], tel: '095-164-1360', color: '#F1CD7E', ll: [13.7423002, 100.5348454] },
+  { id: 'ekkamai', en: 'EKKAMAI', th: 'สาขาเอกมัย', addr: 'ชั้น 2 ศูนย์การค้าเกตเวย์ เอกมัย เลขที่ 982/22 ถ.สุขุมวิท แขวงพระโขนง เขตคลองเตย กรุงเทพมหานคร 10110', open: [10, 19], tel: '095-164-1362', color: '#FF7A6B', ll: [13.7190371, 100.5850937] },
+  { id: 'fashion', en: 'FASHION', th: 'สาขาแฟชั่นไอส์แลนด์', addr: 'ชั้น B ประตูทางออกที่ 8 (ฝั่งที่จอดรถ Parking D) ศูนย์การค้าแฟชั่นไอส์แลนด์', open: [10, 20], tel: '095-164-1361', color: '#90C0DF', ll: [13.825104, 100.6798836] },
+  { id: 'km9', en: 'KM.9', th: 'สาขา กม.9', addr: 'ถนนรามอินทรา กม.9 (ปากซอยรามอินทรา 79/1 ก่อนถึงคอนโดออริจิ้น) แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230', open: [10, 20], tel: '063-956-6812', tel2: '089-679-8753', color: '#ABDC93', ll: [13.8355699, 100.6660504] },
 ];
 
-const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
-
-/* a fake city map: blocks, two main roads, a river or park, the shop pin */
-function mapSVG(st, i) {
-  const r = rnd(st.seed * 977 + 13), W = 600, H = 420, a = (r() - .5) * 30;
-  let blocks = '';
-  for (let y = -60; y < H + 60; y += 70) for (let x = -60; x < W + 60; x += 90) {
-    if (r() < .12) continue;
-    const w = 60 + r() * 22, h = 44 + r() * 18;
-    blocks += `<rect x="${x + 8}" y="${y + 8}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" fill="${r() < .18 ? '#fff' : 'rgba(0,0,0,.07)'}"/>`;
-  }
-  const river = i % 2 === 0 ? `<path d="M-40 ${300 + r() * 60} C 160 ${220 + r() * 60}, 380 ${420 + r() * 40}, 660 ${260 + r() * 60}" fill="none" stroke="#92C1DF" stroke-width="44"/>` : '';
-  const park = `<path d="M${380 + r() * 80} ${40 + r() * 30} q60 -20 110 20 q30 50 -20 90 q-70 30 -100 -20 q-20 -50 10 -90z" fill="#9BE07F" stroke="#000" stroke-width="3"/>`;
-  const road = (d, w = 26) => `<path d="${d}" fill="none" stroke="#000" stroke-width="${w + 6}"/><path d="${d}" fill="none" stroke="#fff" stroke-width="${w}"/><path d="${d}" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="12 12"/>`;
-  const px = 300, py = 210;
-  return `<svg class="map__svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="${W}" height="${H}" fill="${st.color}"/>
-    <g transform="rotate(${a.toFixed(1)} ${px} ${py})">${blocks}${river}${park}
-      ${road(`M-80 ${py} H ${W + 80}`)}${road(`M${px} -80 V ${H + 80}`, 20)}${road(`M-80 ${py + 150} L ${W + 80} ${py - 40}`, 14)}</g>
-    <defs><mask id="mk-${st.id}"><path class="map__mask" d="M40 ${H - 20} C 120 ${H - 60}, 160 ${py + 70}, ${px - 40} ${py + 40} S ${px} ${py + 30}, ${px} ${py + 6}" fill="none" stroke="#fff" stroke-width="16" pathLength="1"/></mask></defs>
-    <path class="map__route" d="M40 ${H - 20} C 120 ${H - 60}, 160 ${py + 70}, ${px - 40} ${py + 40} S ${px} ${py + 30}, ${px} ${py + 6}" fill="none" stroke="#000" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round" mask="url(#mk-${st.id})"/>
-    <circle cx="40" cy="${H - 20}" r="9" fill="#fff" stroke="#000" stroke-width="4"/>
-    <g class="map__pin" transform="translate(${px} ${py})"><circle class="map__pulse" r="22" fill="none" stroke="#000" stroke-width="3"/>
-      <g class="map__drop"><path d="M0 0 C -26 -34, -30 -60, 0 -64 C 30 -60, 26 -34, 0 0Z" fill="#000"/><g transform="translate(-11 -51) scale(.55)" fill="${st.color}">${'<ellipse cx="20" cy="27" rx="8" ry="7"/><circle cx="9" cy="17" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="24" cy="9" r="4"/><circle cx="31" cy="17" r="4"/>'}</g></g></g>
-  </svg>`;
+/* real street maps (OpenStreetMap through Leaflet), loaded only when a branch card comes near the screen */
+let leaflet;
+function loadLeaflet() {
+  return leaflet ||= (document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="js/vendor/leaflet.css">'), import('./vendor/leaflet.js'));
+}
+function drawMap(L, el, st, n) {
+  const map = L.map(el, { center: st.ll, zoom: 15, scrollWheelZoom: false, dragging: !TOUCH, zoomControl: false });
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+  L.marker(st.ll, { title: st.th, keyboard: false, icon: L.divIcon({ className: 'map__pinN', html: `<b><i>${n}</i></b>`, iconSize: [44, 54], iconAnchor: [22, 54] }) }).addTo(map);
+  map.attributionControl.setPrefix('Leaflet');
+  return map;
 }
 
 function openNow(st, d = new Date()) {
@@ -57,23 +44,21 @@ export function mountStores(app) {
         <div class="br__big" aria-hidden="true"><span class="br__n disp">0${i + 1}</span><span class="br__en disp">${st.en}</span></div>
         <article class="br__card" aria-labelledby="brh-${st.id}">
           <span class="br__in" aria-hidden="true"></span>
-          <div class="map">${mapSVG(st, i)}<span class="map__lab">${esc(st.area)}</span><span class="map__sim">แผนที่จำลอง</span></div>
+          <div class="map"><div class="map__live" data-map="${i}" role="region" aria-label="แผนที่${esc(st.th)}"></div></div>
           <div class="br__body">
             <p class="br__k">สาขา 0${i + 1}</p>
-            <h2 class="br__h" id="brh-${st.id}">${st.th}</h2>
+            <h2 class="br__h" id="brh-${st.id}">${st.th.replace('ไอส์แลนด์', '<wbr><span style="white-space:nowrap">ไอส์แลนด์</span>')}</h2>
             <p class="br__open ${o.on ? 'on' : ''}"><span class="dot" aria-hidden="true"></span>${o.t} <span class="muted">(ทุกวัน ${st.open[0]}:00–${st.open[1]}:00)</span></p>
             <p class="br__addr">${esc(st.addr)}</p>
-            <ul class="br__tags">${st.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-            <p class="br__note">${esc(st.note)}</p>
-            <div class="br__cta"><a class="auth__go" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.area)}" target="_blank" rel="noopener">นำทาง <span aria-hidden="true">↗</span></a><a class="auth__ghost" href="tel:${st.tel.replace(/-/g, '')}">โทร ${st.tel}</a></div>
+            <ul class="br__tags"><li>สินค้าเพื่อน้อง</li><li>รับสินค้าที่สาขา</li></ul>${st.tel2 ? `<p class="br__addr">โทรอีกเบอร์ <a href="tel:${st.tel2.replace(/-/g, '')}">${st.tel2}</a></p>` : ''}
+            <div class="br__cta"><a class="auth__go" href="https://www.google.com/maps/dir/?api=1&destination=${st.ll}" target="_blank" rel="noopener">นำทาง <span aria-hidden="true">↗</span></a><a class="auth__ghost" href="tel:${st.tel.replace(/-/g, '')}">โทร ${st.tel}</a></div>
           </div>
           <span class="br__out" aria-hidden="true"></span>
         </article>
       </li>`; }).join('')}
     </ol>
     <footer class="fin"><div class="fin__st" aria-hidden="true">${starburst('ครบ', '4 สาขา!')}</div><p class="fin__w disp">SEE YOU<br>THERE</p><span class="fin__dot" id="finDot" aria-hidden="true"></span>
-      <p class="fin__t">ไม่สะดวกมาที่ร้าน? สั่งออนไลน์ ส่งทั่วไทย <a href="#shop">ไปร้านค้า →</a></p>
-      <p class="fin__sim">ข้อมูลสาขา เบอร์โทร และแผนที่ในหน้านี้เป็นข้อมูลจำลอง</p></footer>
+      <p class="fin__t">ไม่สะดวกมาที่ร้าน? สั่งออนไลน์ ส่งทั่วไทย <a href="#shop">ไปร้านค้า →</a></p></footer>
   </section>`;
 
   const $ = s => app.querySelector(s), sec = $('#stores'), svg = $('#trail'), ink = $('#trI'), ghost = $('#trG'), head = $('#trH');
@@ -103,6 +88,11 @@ export function mountStores(app) {
     build.lenAtY = lenAtY; built = true;
   }
 
+  const maps = []; let gone = false;
+  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); const i = +e.target.dataset.map;
+    loadLeaflet().then(L => { if (!gone) maps.push(drawMap(L, e.target, STORES[i], i + 1)); }); }), { rootMargin: '400px' });
+  app.querySelectorAll('[data-map]').forEach(el => io.observe(el));
+
   const ro = new ResizeObserver(() => build()); ro.observe(sec);
   document.fonts?.ready.then(build);
 
@@ -124,6 +114,6 @@ export function mountStores(app) {
   return {
     frame,
     enter() { if (RM) return; app.querySelectorAll('.me__w i').forEach(el => el.animate([{ transform: 'translateY(100%) rotate(10deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 900, delay: 200 + +el.style.getPropertyValue('--k') * 120, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' })); },
-    destroy() { ro.disconnect(); },
+    destroy() { gone = true; io.disconnect(); ro.disconnect(); maps.forEach(m => m.remove()); },
   };
 }

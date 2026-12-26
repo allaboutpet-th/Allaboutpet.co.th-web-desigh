@@ -482,7 +482,7 @@ export function mountCheckout(app) {
             <div class="co__keep"><label class="co__keepc"><input type="checkbox" id="cKeep" checked><span>บันทึกที่อยู่นี้ไว้ใช้ครั้งหน้า</span></label>
               <div class="co__labs" role="group" aria-label="ตั้งชื่อที่อยู่">${LABELS.map(l => `<button type="button" data-lab="${l}" aria-pressed="${l === lab}">${l}</button>`).join('')}</div>
               <p class="co__keeph">${u ? 'เก็บไว้กับบัญชีของคุณในเครื่องนี้' : 'เก็บไว้ในเบราว์เซอร์นี้ · สมัครสมาชิกเพื่อแยกสมุดที่อยู่ของคุณเอง'}</p></div></div>
-          <div id="coPick" hidden><div class="co__opts co__stores" role="radiogroup" aria-label="เลือกสาขา">${STORES.map((s, i) => `<label class="co__opt"><input type="radio" name="store" value="${s.id}" ${i ? '' : 'checked'}><b>${s.th}</b><span>${s.area} · เปิด ${s.open[0]}:00–${s.open[1]}:00</span></label>`).join('')}</div></div></fieldset>
+          <div id="coPick" hidden><div class="co__opts co__stores" role="radiogroup" aria-label="เลือกสาขา">${STORES.map((s, i) => `<label class="co__opt"><input type="radio" name="store" value="${s.id}" ${i ? '' : 'checked'}><b>${s.th}</b><span>เปิด ${s.open[0]}:00–${s.open[1]}:00</span></label>`).join('')}</div></div></fieldset>
         <fieldset class="co__card"><legend><i class="disp">3</i>จ่ายด้วย</legend>
           <div class="co__opts" role="radiogroup" aria-label="วิธีชำระเงิน">
             ${cloud ? `<label class="co__opt co__opt--line"><input type="radio" name="pay" value="line" checked><b>ชำระผ่าน LINE</b><span>ร้านส่ง QR พร้อมเพย์ในแชท LINE แล้วส่งรูปสลิปกลับ ระบบยืนยันให้อัตโนมัติ</span></label>`
@@ -588,7 +588,7 @@ function pack(o, btn) {
     <div class="pk__cap"><ol class="pk__steps" aria-hidden="true"><li></li><li></li><li></li><li></li></ol><p class="pk__t disp" id="pkT">กำลังแพ็กของ…</p></div><div class="pk__done disp" aria-hidden="true">PAID ✓</div>`;
   document.body.appendChild(ov);
   const s = STORES.find(x => x.id === o.store);
-  const g = makeBox({ items: o.items, state: 'open', label: { to: o.name, addr: o.how === 'pick' ? 'รับที่' + s.th : `${o.addr} ${o.zip}`, no: o.no } }), w = ov.querySelector('.pk__world');
+  const g = makeBox({ items: o.items, state: 'open', label: { to: o.name, addr: o.how === 'pick' ? 'รับที่' + (s?.th || 'สาขา') : `${o.addr} ${o.zip}`, no: o.no } }), w = ov.querySelector('.pk__world');
   w.appendChild(g.el);
   const fit = () => { const k = Math.min(innerWidth / (g.w + 2 * g.fs), innerHeight * .6 / (g.d * 1.7)) * .9; w.style.transform = `translate(${innerWidth / 2}px,${innerHeight * .44}px) scale(${k}) rotateX(16deg) translate3d(0,0,${-g.h}px)`; };
   fit();
@@ -622,12 +622,12 @@ export function mountDone(app, no) {
   app.innerHTML = `<section class="dn"><div class="grid-bg" aria-hidden="true"></div>
     <div class="dn__txt"><p class="co__k disp">ORDER #${esc(o.no)}</p><h1 class="dn__h disp">THANK YOU!</h1><p class="dn__s">สั่งซื้อเรียบร้อย ${o.pay === 'pp' ? 'ชำระเงินแล้ว' : o.how === 'pick' ? `จ่าย ${baht(o.total)} ตอนมารับ` : `เตรียมเงิน ${baht(o.total)} ตอนรับของ`}</p>
       <ol class="dn__tl"><li class="on">สั่งซื้อแล้ว</li><li class="on">แพ็กลงกล่อง</li><li>${o.how === 'pick' ? 'พร้อมรับที่ร้าน' : 'กำลังส่ง'}</li><li>${o.how === 'pick' ? 'รับของแล้ว' : 'ถึงบ้าน'}</li></ol>
-      <div class="co__card dn__card"><p><b>${o.how === 'pick' ? 'รับที่' : 'ส่งถึง'}</b> ${esc(o.name)} · ${esc(fmtPhone(o.phone))}</p><p>${esc(o.how === 'pick' ? s.th + ' · พร้อมรับภายใน 2 ชม.' : o.addr + ' ' + o.zip)}</p>${o.how === 'home' ? (trackOf(o) ? `<p><b>${CARRIERS[trackOf(o).c].th}</b> เลขพัสดุ ${trackOf(o).no}</p>` : `<p><b>ถึงประมาณ</b> ${eta}</p>`) : ''}
+      <div class="co__card dn__card"><p><b>${o.how === 'pick' ? 'รับที่' : 'ส่งถึง'}</b> ${esc(o.name)} · ${esc(fmtPhone(o.phone))}</p><p>${esc(o.how === 'pick' ? (s?.th || 'สาขา') + ' · พร้อมรับภายใน 2 ชม.' : o.addr + ' ' + o.zip)}</p>${o.how === 'home' ? (trackOf(o) ? `<p><b>${CARRIERS[trackOf(o).c].th}</b> เลขพัสดุ ${trackOf(o).no}</p>` : `<p><b>ถึงประมาณ</b> ${eta}</p>`) : ''}
         <p><b>${units(o.items)} ชิ้น</b> · รวม ${baht(o.total)}${o.disc ? ` (ประหยัด ${baht(o.disc)})` : ''}</p></div>
       <div class="dn__cta"><a class="auth__go" href="#cart">ดูกล่องของฉัน</a><a class="auth__ghost" href="#shop">ช้อปต่อ</a></div>
       <p class="bxp__note">ร้านตัวอย่าง: ไม่มีการตัดเงินหรือส่งของจริง</p></div>
     <div class="dn__box" id="dnBox" aria-hidden="true"><div class="dn__w" id="dnW"></div></div></section>`;
-  const g = makeBox({ items: o.items, state: 'closed', taped: true, tag: '#' + o.no, label: { to: o.name, addr: o.how === 'pick' ? 'รับที่' + s.th : `${o.addr} ${o.zip}`, no: o.no } }), v = app.querySelector('#dnBox'), w = app.querySelector('#dnW');
+  const g = makeBox({ items: o.items, state: 'closed', taped: true, tag: '#' + o.no, label: { to: o.name, addr: o.how === 'pick' ? 'รับที่' + (s?.th || 'สาขา') : `${o.addr} ${o.zip}`, no: o.no } }), v = app.querySelector('#dnBox'), w = app.querySelector('#dnW');
   w.appendChild(g.el);
   const fit = () => { const k = Math.min(v.clientWidth / (g.w * 1.5), v.clientHeight / (g.d * 2.6), 1.6); w.style.transform = `translate(${v.clientWidth / 2}px,${v.clientHeight * .55}px) scale(${k}) rotateX(52deg) rotateZ(-14deg) translate3d(0,0,${-g.h / 2}px)`; };
   fit(); addEventListener('resize', fit);
