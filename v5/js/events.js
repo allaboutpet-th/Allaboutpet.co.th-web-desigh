@@ -5,7 +5,7 @@
    without WebGL. */
 import * as THREE from 'three';
 import { events, fetchEvents, thDate, aspectOf } from './eventStore.js';
-import { RM, TOUCH, clamp, esc, scrollY_, scrollTo } from './main.js';
+import { RM, TOUCH, clamp, esc } from './main.js';
 import { dpr } from './perf.js';
 import { sfx } from './sfx.js';
 
@@ -69,8 +69,6 @@ export function mountEvents(app) {
       <h1 class="evg__k">WALK WITH US · กิจกรรมที่เราเคยจัด</h1>
       <div class="evg__ui">
         <div class="evg__nav"><button type="button" class="evg__ar" id="evPrev" aria-label="ภาพก่อนหน้า"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p id="evCount" aria-live="polite"></p><button type="button" class="evg__ar" id="evNext" aria-label="ภาพถัดไป"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
-        <p class="evg__hint">ปัดซ้ายขวาเพื่อดูต่อ · แตะรูปเพื่อดูรายละเอียด</p>
-        <a class="evg__all" href="#evList" id="evAll">ดูทั้งหมด ${N} กิจกรรม ↓</a>
       </div></div>` : ''}
     <div class="evx__list" id="evList">
       <header class="evx__lh"><p class="evx__k">ALLABOUTPET · ON THE ROAD</p><h2 class="disp">ALL EVENTS</h2><p>เราไม่ได้มีแค่หน้าเว็บ นี่คือที่ที่เราเคยไปเจอน้องๆ และเจ้าของตัวจริง</p></header>
@@ -110,7 +108,6 @@ export function mountEvents(app) {
   const cv = $('#evCv'), stage = $('#evStage');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); } catch { stage.remove(); return { destroy() { sheetClose?.(); } }; }
-  $('#evAll').onclick = ev => { ev.preventDefault(); scrollTo($('#evList').getBoundingClientRect().top + scrollY_() - 70); };
   renderer.setPixelRatio(dpr(2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(WALL); scene.fog = new THREE.Fog(WALL, 10, 44);
   const cam = new THREE.PerspectiveCamera(56, 1, .05, 100);

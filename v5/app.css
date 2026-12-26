@@ -3199,5 +3199,3 @@ body.menu-open.has-bar .hd{top:0}
 .evg__nav{display:flex;align-items:center;gap:16px}.evg__nav p{margin:0;min-width:74px;padding:7px 10px;background:#fff;border:2px solid #111;font:800 17px/1 var(--th)}
 .evg__ar{width:56px;height:56px;display:grid;place-items:center;border:2px solid #111;background:#fff;box-shadow:3px 3px 0 #111;cursor:pointer}
 .evg__ar svg{width:45%;height:45%;fill:none;stroke:#111;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.evg__hint{margin:0;padding:3px 12px;background:#fff;border:1px solid #111;font:700 14px/1.5 var(--th);max-width:92vw}
-.evg__all{font:800 15px/1 var(--th);color:#111;text-decoration:none;padding:9px 16px;background:#fff;border:2px solid #111;box-shadow:3px 3px 0 #111}
