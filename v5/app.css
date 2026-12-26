@@ -3226,3 +3226,19 @@ body.menu-open.has-bar .hd{top:0}
 @media (max-width:760px){.hshelf__grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 /* a real product photo goes on the card as it is: sharp, true colours */
 .pc .img img.ph{height:92%;filter:drop-shadow(0 8px 8px rgba(0,0,0,.14))}
+
+/* product page without the 3D turntable: photo beside the buy box, then the facts */
+.pd__top,.pd__info{max-width:1200px;margin:0 auto;padding:0 clamp(12px,2.4vw,36px)}
+.pd__top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:24px;align-items:start;padding-top:clamp(120px,11vw,150px)}
+.pd__pic{background:#fff;border:var(--line);box-shadow:var(--sh);padding:18px;display:grid;gap:14px}
+.pd__pic>img{width:100%;height:min(52vh,520px);object-fit:contain}
+.pd__sides{display:flex;gap:10px;justify-content:center}
+.pd__sides button{display:grid;justify-items:center;gap:4px;min-width:96px;padding:8px;background:#fff;border:2px solid #111;font:800 16px var(--th);cursor:pointer}
+.pd__sides button[aria-pressed=true]{background:#FFD23F;box-shadow:3px 3px 0 #111}
+.pd__sides img{height:64px;width:64px;object-fit:contain}
+.pd .buy{position:static;transform:none;width:auto}
+.pd__info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:24px;padding-top:28px;padding-bottom:48px}
+.pd__box{background:#fff;border:var(--line);box-shadow:var(--sh);padding:20px;align-self:start;min-width:0}
+.pd__box h2{font:400 36px/1 var(--disp);margin-bottom:10px}
+.pd__box p{margin:8px 0}
+@media (max-width:860px){.pd__top{grid-template-columns:minmax(0,1fr);padding-top:110px}.pd__pic>img{height:52vh}}
