@@ -25,11 +25,10 @@ export function mountPromos(app) {
     <header class="pbd__hd"><p class="pbd__k">PROMOTIONS</p><h1 class="disp" id="pbdH">โปรโมชั่น</h1><p>แตะรูปเพื่อดูใหญ่</p></header>
     <div id="pbdList"><p class="pbd__msg">กำลังโหลดรูปโปรโมชั่น…</p></div>
   </section>
-  <a class="sp-ad" href="#1212"><span class="sp-ad__d disp">12.12</span><span class="sp-ad__t"><b>SPIN &amp; WIN ที่หน้าร้าน</b><small>ช้อปครบ ฿1,212 ต่อบิล หมุนวงล้อ ทุกช่องมีรางวัล</small></span><span class="sp-ad__go" aria-hidden="true">→</span></a>
   <section class="plist" id="plist" aria-labelledby="plistH">
-    <div class="plist__head"><h2 class="disp" id="plistH">ALL DEALS</h2><p>โปรทั้งหมด ${shown().length} รายการ แยกตามแบรนด์ กดโค้ดเพื่อคัดลอก</p>
-      <div class="plist__chips" role="group" aria-label="กรองตามแบรนด์"><button type="button" data-lb="" aria-pressed="true" style="--bc:#000">ทุกแบรนด์<b>${shown().length}</b></button>${BRANDS.map(b => `<button type="button" data-lb="${b.id}" aria-pressed="false" style="--bc:${b.color}"><i aria-hidden="true"></i>${b.name}<b>${promosOf(b.id).length}</b></button>`).join('')}</div></div>
-    <div id="plGroups"></div>
+    <div class="plist__head"><h2 id="plistH">โค้ดส่วนลด <span>${shown().length} โค้ด</span></h2>
+      <div class="plist__chips" role="group" aria-label="กรองตามแบรนด์"><button type="button" data-lb="" aria-pressed="true">ทุกแบรนด์</button>${BRANDS.filter(b => promosOf(b.id).length).map(b => `<button type="button" data-lb="${b.id}" aria-pressed="false">${b.name}</button>`).join('')}</div></div>
+    <ul class="vch" id="vch"></ul>
     <p class="plist__note">โปรโมชันและโค้ดในหน้านี้เป็นข้อมูลตัวอย่าง</p>
   </section>`;
   const $ = s => app.querySelector(s);
@@ -58,9 +57,13 @@ export function mountPromos(app) {
 
   /* ---------- the codes ---------- */
   let lb = '';
+  /* one small ticket per code, so the whole list fits on about one screen */
+  const ticket = p => { const br = BRANDS.find(b => b.id === p.b) || ALLB, c = condText(p), pid = p.pid && byId(p.pid) ? p.pid : ''; return `<li style="--bc:${br.color}">
+    <div class="vch__off"><b class="disp">${esc(p.off)}</b><small>${esc(br.name)}</small></div>
+    <div class="vch__t"><h3>${esc(p.th)}</h3><p>${esc(p.until)}${c ? ' · ' + esc(c) : ''}</p><p><code>${esc(p.code)}</code><a href="${pid ? '#p-' + pid : '#shop'}">${pid ? 'ดูสินค้า' : 'ไปช้อป'} →</a></p></div>
+    <button type="button" data-copy="${esc(p.code)}" aria-label="คัดลอกโค้ด ${esc(p.code)}">คัดลอก</button></li>`; };
   function drawList() {
-    const wide = shown('all');
-    $('#plGroups').innerHTML = (!lb && wide.length ? `<section class="plg" style="--bc:${ALLB.color}"><h3 class="plg__h"><span class="disp">ALL BRANDS</span><span>${ALLB.th} · ${wide.length} โปร</span></h3><div class="plg__grid">${wide.map(p => coupon(p)).join('')}</div></section>` : '') + BRANDS.filter(b => !lb || b.id === lb).map(b => `<section class="plg" style="--bc:${b.color}"><h3 class="plg__h"><span class="disp">${b.name}</span><span>${b.th} · ${promosOf(b.id).length} โปร</span></h3><div class="plg__grid">${promosOf(b.id).map(p => coupon(p)).join('')}${promosOf(b.id).length ? '' : '<p class="plg__none">ตอนนี้ยังไม่มีโปรของแบรนด์นี้</p>'}</div></section>`).join('');
+    $('#vch').innerHTML = (lb ? promosOf(lb) : [...shown('all'), ...BRANDS.flatMap(b => promosOf(b.id))]).map(ticket).join('');
     app.querySelectorAll('[data-lb]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lb === lb));
   }
   drawList();
