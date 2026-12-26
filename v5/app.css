@@ -3224,3 +3224,5 @@ body.menu-open.has-bar .hd{top:0}
 .hshelf h2{font:400 clamp(40px,6vw,80px)/1 var(--disp);margin-bottom:18px}.hshelf h2 span{font:800 18px var(--th)}
 .hshelf__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(220px,18%),1fr));gap:18px}
 @media (max-width:760px){.hshelf__grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+/* a real product photo goes on the card as it is: sharp, true colours */
+.pc .img img.ph{height:92%;filter:drop-shadow(0 8px 8px rgba(0,0,0,.14))}

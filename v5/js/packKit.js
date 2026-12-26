@@ -258,10 +258,50 @@ function bleed(img) {
   const k = Math.max(2, Math.round(img.width * .03)); for (let d = 2; d <= k; d += 2) for (const [x, y] of [[d, 0], [-d, 0], [0, d], [0, -d]]) c.drawImage(cv, x, y);
   return cv;
 }
+/* bottles and sprays are turned, not folded: a round (or oval) solid whose profile is the photo's own silhouette,
+   with the photo wrapped on from the front and the back */
+function roundPack(sz, col, img, imgB) {
+  const N = 48, rows = outline(img, N).map((r, i) => r && { v: i / N, a: r[0], b: r[1] }).filter(Boolean);
+  const wide = Math.max(...rows.map(r => r.b - r.a)), body = rows.filter(r => r.b - r.a >= wide * .8);
+  const cx = body.reduce((s, r) => s + (r.a + r.b) / 2, 0) / body.length, deep = img.width / img.height < .36 ? 1 : .62;
+  const SEG = 12, g = new THREE.Group(), tex = i => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
+  /* a ring point at angle th; depth follows the nearer edge, so a pump's nozzle stays thin instead of becoming a disc */
+  const ring = (r, th) => { const c = Math.cos(th), x = cx + c * Math.max(.004, c > 0 ? r.b - cx : cx - r.a), z = Math.sin(th) * Math.max(.008, Math.min(cx - r.a, r.b - cx)) * deep;
+    return { p: [(x - .5) * sz.w, (.5 - r.v) * sz.h, z * sz.w], x, c }; };
+  const t = tex(img), tb = imgB ? tex(backFit(img, imgB)) : t;
+  [0, 1].forEach(back => {
+    const pos = [], uv = [], nor = [];
+    for (let k = 0; k < SEG; k++) for (let i = 1; i < rows.length; i++) {
+      const q = [[i - 1, k], [i, k], [i, k + 1], [i - 1, k + 1]].map(([n, m]) => { const r = rows[n], th = (back + m / SEG) * Math.PI, o = ring(r, th);
+        /* the print is laid on flat from each side, held just inside its own edge */
+        const x = Math.min(r.b - .012, Math.max(r.a + .012, o.x));
+        return { p: o.p, t: [back ? (imgB ? 1 - x : 2 * cx - x) : x, 1 - Math.min(.995, Math.max(.005, r.v))], n: [Math.cos(th) * deep, 0, Math.sin(th)] }; });
+      for (const j of [0, 1, 2, 0, 2, 3]) { pos.push(...q[j].p); uv.push(...q[j].t); nor.push(...q[j].n); }
+    }
+    const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); ge.normalizeNormals();
+    g.add(new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ map: back ? tb : t, color: 0xffffff, alphaTest: .5, roughness: .4, envMapIntensity: .5, side: THREE.DoubleSide })));
+  });
+  const low = rows[rows.length - 1], floor = [];
+  for (let k = 0; k < SEG * 2; k++) floor.push([(cx - .5) * sz.w, (.5 - low.v) * sz.h, 0], ring(low, k / SEG * Math.PI).p, ring(low, (k + 1) / SEG * Math.PI).p);
+  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(floor.flat(), 3)); ge.computeVertexNormals();
+  g.add(new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ color: new THREE.Color(col).lerp(new THREE.Color(0xffffff), .55), roughness: .6, side: THREE.DoubleSide })));
+  return g;
+}
+
 function photoPack(p, sz, col, img, imgB) {
   if (!img) return boxPack(p, sz, col, null);
-  const tex = i => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
-  const N = 14, rows = outline(img, N), wide = Math.max(...rows.map(r => r ? r[1] - r[0] : 0)) || 1;
+  const shapeA = img.width / img.height;
+  if (shapeA < .52) return roundPack(sz, col, img, imgB);
+  const tex = i => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
+  const N = 14, rows = outline(img, N);
+  /* neither a bag, a bottle nor a flat pack (a bottle photographed beside its carton): two printed cards, back to back */
+  if (shapeA < 1.3 && !(rows[0] && rows[0][1] - rows[0][0] > .7)) {
+    const g = new THREE.Group(), tex = i => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
+    [img, imgB ? backFit(img, imgB) : img].forEach((i, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(sz.w, sz.h), new THREE.MeshStandardMaterial({ map: tex(i), alphaTest: .5, roughness: .6, envMapIntensity: .55 }));
+      m.position.z = (k ? -1 : 1) * sz.w * .01; m.rotation.y = k * Math.PI; g.add(m); });
+    return g;
+  }
+  const wide = Math.max(...rows.map(r => r ? r[1] - r[0] : 0)) || 1;
   const bag = rows[0] && rows[0][1] - rows[0][0] > wide * .7; // a wide straight top = a bag with a sealed lip
   const print = bag ? bleed : i => i, t = tex(print(img)), tb = imgB ? tex(print(backFit(img, imgB))) : t; // a pump's gaps must stay open, so only bags bleed
   /* one ring per band: a flattened octagon seen from above, [u across the photo, depth -1..1] */
@@ -293,7 +333,7 @@ function photoPack(p, sz, col, img, imgB) {
   const sum = {}, key = (P, i) => P.getX(i).toFixed(3) + ' ' + P.getY(i).toFixed(3) + ' ' + P.getZ(i).toFixed(3);
   geos.slice(0, 2).forEach(ge => { const P = ge.attributes.position; for (let i = 0; i < P.count; i++) (sum[key(P, i)] ||= new THREE.Vector3()).add(new THREE.Vector3().fromBufferAttribute(ge.attributes.normal, i)); });
   geos.slice(0, 2).forEach(ge => { const P = ge.attributes.position, M = ge.attributes.normal; for (let i = 0; i < P.count; i++) { const v = sum[key(P, i)].clone().normalize(); M.setXYZ(i, v.x, v.y, v.z); } });
-  geos.forEach((ge, i) => g.add(new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ map: i === 2 ? null : i ? tb : t, color: i === 1 && !imgB ? 0xc9c6d2 : i === 2 ? new THREE.Color(col).lerp(new THREE.Color(0xffffff), .55) : 0xffffff, alphaTest: i === 2 ? 0 : .5, roughness: .7, envMapIntensity: .55, side: THREE.DoubleSide }))));
+  geos.forEach((ge, i) => g.add(new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ map: i === 2 ? null : i ? tb : t, color: i === 1 && !imgB ? 0xc9c6d2 : i === 2 ? new THREE.Color(col).lerp(new THREE.Color(0xffffff), .55) : 0xffffff, alphaTest: i === 2 ? 0 : .5, roughness: .7, envMapIntensity: .5, side: THREE.DoubleSide }))));
   return g;
 }
 
