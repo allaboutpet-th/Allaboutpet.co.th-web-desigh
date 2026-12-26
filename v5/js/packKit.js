@@ -232,41 +232,108 @@ function boxPack(p, sz, col, img) {
   return g;
 }
 
-/* ---------- photo: the real product's cut-out photo, stacked into a thin solid so it turns like the real thing ----------
-   front = the photo, back = the back photo (or the front, darker), the edge = the same silhouette in a darker tint. */
-/* where the body of a cut-out photo starts: the first row (from the top) at least 70% as wide as the widest row.
-   Above it is a pump, cap or nozzle, which is far thinner than the body, so it gets a thin slab of its own. */
-function bodyTop(img) {
-  const W = 96, H = Math.max(8, Math.round(W * img.height / img.width)), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+/* ---------- photo: the real product's cut-out photo, folded into a paper model (like a papercraft bag) ----------
+   one front sheet, one back sheet, two side gussets creased inward and a flat base, following the photo's outline.
+   A few hundred flat triangles, and each pixel is painted once or twice. */
+/* left and right edge (0..1) of the photo's opaque part in each of n horizontal bands; null = nothing there */
+function outline(img, n) {
+  const W = 96, H = n * 6, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0, W, H); let d;
-  try { d = c.getImageData(0, 0, W, H).data; } catch { return 0; }
-  const wid = []; for (let y = 0; y < H; y++) { let a = -1, b = -1; for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 128) { if (a < 0) a = x; b = x; } wid.push(a < 0 ? 0 : b - a + 1); }
-  const max = Math.max(...wid); const y = wid.findIndex(w => w >= max * .7); return y > 0 ? y / H : 0;
+  try { d = c.getImageData(0, 0, W, H).data; } catch { return Array.from({ length: n + 1 }, () => [0, 1]); }
+  /* per band: the edge every scanline shares, so no see-through sliver opens between the sheet and the side; a stepped band (pump, handle) takes the average */
+  const at = i => { const L = [], R = []; for (let y = Math.max(0, i * 6 - 3); y < Math.min(H, i * 6 + 3); y++) { let a = -1, b = -1; for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 128) { if (a < 0) a = x; b = x; } if (b >= 0) { L.push(a); R.push(b + 1); } }
+    const edge = (v, inner) => Math.max(...v) - Math.min(...v) <= 4 ? inner(...v) : v.reduce((s, x) => s + x, 0) / v.length;
+    return L.length ? [edge(L, Math.max) / W, edge(R, Math.min) / W] : null; };
+  return Array.from({ length: n + 1 }, (_, i) => at(i));
 }
 /* back photo cut to the front's (mirrored) outline, so front and back never show two different shapes */
 function backFit(img, imgB) {
   const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const c = cv.getContext('2d');
   c.drawImage(imgB, 0, 0, cv.width, cv.height); c.globalCompositeOperation = 'destination-in'; c.translate(cv.width, 0); c.scale(-1, 1); c.drawImage(img, 0, 0); return cv;
 }
+/* the print carried a few pixels past its cut edge, so the folded sheets meet with no see-through line */
+function bleed(img) {
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const c = cv.getContext('2d'); c.drawImage(img, 0, 0);
+  c.globalCompositeOperation = 'destination-over';
+  const k = Math.max(2, Math.round(img.width * .03)); for (let d = 2; d <= k; d += 2) for (const [x, y] of [[d, 0], [-d, 0], [0, d], [0, -d]]) c.drawImage(cv, x, y);
+  return cv;
+}
+/* bottles and sprays are turned, not folded: a round (or oval) solid whose profile is the photo's own silhouette,
+   with the photo wrapped on from the front and the back */
+function roundPack(sz, col, img, imgB) {
+  const N = 48, rows = outline(img, N).map((r, i) => r && { v: i / N, a: r[0], b: r[1] }).filter(Boolean);
+  const wide = Math.max(...rows.map(r => r.b - r.a)), body = rows.filter(r => r.b - r.a >= wide * .8);
+  const cx = body.reduce((s, r) => s + (r.a + r.b) / 2, 0) / body.length, deep = img.width / img.height < .36 ? 1 : .62;
+  const SEG = 12, g = new THREE.Group(), tex = i => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
+  /* a ring point at angle th; depth follows the nearer edge, so a pump's nozzle stays thin instead of becoming a disc */
+  const ring = (r, th) => { const c = Math.cos(th), x = cx + c * Math.max(.004, c > 0 ? r.b - cx : cx - r.a), z = Math.sin(th) * Math.max(.008, Math.min(cx - r.a, r.b - cx)) * deep;
+    return { p: [(x - .5) * sz.w, (.5 - r.v) * sz.h, z * sz.w], x, c }; };
+  const t = tex(img), tb = imgB ? tex(backFit(img, imgB)) : t;
+  [0, 1].forEach(back => {
+    const pos = [], uv = [], nor = [];
+    for (let k = 0; k < SEG; k++) for (let i = 1; i < rows.length; i++) {
+      const q = [[i - 1, k], [i, k], [i, k + 1], [i - 1, k + 1]].map(([n, m]) => { const r = rows[n], th = (back + m / SEG) * Math.PI, o = ring(r, th);
+        /* the print is laid on flat from each side, held just inside its own edge */
+        const x = Math.min(r.b - .012, Math.max(r.a + .012, o.x));
+        return { p: o.p, t: [back ? (imgB ? 1 - x : 2 * cx - x) : x, 1 - Math.min(.995, Math.max(.005, r.v))], n: [Math.cos(th) * deep, 0, Math.sin(th)] }; });
+      for (const j of [0, 1, 2, 0, 2, 3]) { pos.push(...q[j].p); uv.push(...q[j].t); nor.push(...q[j].n); }
+    }
+    const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); ge.normalizeNormals();
+    g.add(new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ map: back ? tb : t, color: 0xffffff, alphaTest: .5, roughness: .4, envMapIntensity: .5, side: THREE.DoubleSide })));
+  });
+  const low = rows[rows.length - 1], floor = [];
+  for (let k = 0; k < SEG * 2; k++) floor.push([(cx - .5) * sz.w, (.5 - low.v) * sz.h, 0], ring(low, k / SEG * Math.PI).p, ring(low, (k + 1) / SEG * Math.PI).p);
+  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(floor.flat(), 3)); ge.computeVertexNormals();
+  g.add(new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ color: new THREE.Color(col).lerp(new THREE.Color(0xffffff), .55), roughness: .6, side: THREE.DoubleSide })));
+  return g;
+}
+
 function photoPack(p, sz, col, img, imgB) {
   if (!img) return boxPack(p, sz, col, null);
-  const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true;
-  let tb = t; if (imgB) { tb = new THREE.Texture(backFit(img, imgB)); tb.colorSpace = THREE.SRGBColorSpace; tb.anisotropy = 8; tb.needsUpdate = true; }
-  const ft = (+p.pack?.head || bodyTop(img)), split = ft > .1 && ft < .6, n = 22, g = new THREE.Group();
-  const dh = Math.min(sz.d, Math.max(sz.d * .3, sz.w * .12));
-  /* a plane for the rows v0..v1 of the photo (0 = top), uv mirrored for the back */
-  const part = (v0, v1, flip) => { const ge = new THREE.PlaneGeometry(sz.w, sz.h * (v1 - v0)); ge.translate(0, sz.h * (.5 - (v0 + v1) / 2), 0);
-    const uv = ge.attributes.uv; for (let i = 0; i < uv.count; i++) { uv.setY(i, 1 - v1 + uv.getY(i) * (v1 - v0)); if (flip) uv.setX(i, 1 - uv.getX(i)); } return ge; };
-  const face = (map, color) => new THREE.MeshPhysicalMaterial({ map, color, alphaTest: .5, roughness: .38, clearcoat: .6, clearcoatRoughness: .25, envMapIntensity: .55, side: THREE.FrontSide });
-  const edge = new THREE.MeshStandardMaterial({ map: t, color: 0x9a96a8, alphaTest: .5, roughness: .6, side: THREE.DoubleSide });
-  const body = split ? part(ft, 1) : part(0, 1), head = split ? part(0, ft) : null;
-  const slab = (geo, z) => { const me = new THREE.Mesh(geo, edge); me.position.z = z; g.add(me); };
-  for (let i = 1; i < n; i++) { const z = -sz.d / 2 + sz.d * i / n; slab(body, z); if (head && Math.abs(z) < dh / 2) slab(head, z); }
-  const fm = face(t, 0xffffff), bm = face(tb, imgB ? 0xffffff : 0xc9c6d2);
-  const put = (geo, m, z, back) => { const me = new THREE.Mesh(geo, m); me.position.z = z; if (back) me.rotation.y = Math.PI; g.add(me); };
-  put(body, fm, sz.d / 2); put(split ? part(ft, 1, !imgB) : part(0, 1, !imgB), bm, -sz.d / 2, 1);
-  /* the pump/cap: front photo on both sides (it is the same part seen from behind), close to the middle */
-  if (head) { put(head, fm, dh / 2); put(part(0, ft, true), face(t, 0xffffff), -dh / 2, 1); }
+  const shapeA = img.width / img.height;
+  if (shapeA < .52) return roundPack(sz, col, img, imgB);
+  const tex = i => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
+  const N = 14, rows = outline(img, N);
+  /* neither a bag, a bottle nor a flat pack (a bottle photographed beside its carton): two printed cards, back to back */
+  if (shapeA < 1.3 && !(rows[0] && rows[0][1] - rows[0][0] > .7)) {
+    const g = new THREE.Group(), tex = i => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
+    [img, imgB ? backFit(img, imgB) : img].forEach((i, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(sz.w, sz.h), new THREE.MeshStandardMaterial({ map: tex(i), alphaTest: .5, roughness: .6, envMapIntensity: .55 }));
+      m.position.z = (k ? -1 : 1) * sz.w * .01; m.rotation.y = k * Math.PI; g.add(m); });
+    return g;
+  }
+  const wide = Math.max(...rows.map(r => r ? r[1] - r[0] : 0)) || 1;
+  const bag = rows[0] && rows[0][1] - rows[0][0] > wide * .7; // a wide straight top = a bag with a sealed lip
+  const print = bag ? bleed : i => i, t = tex(print(img)), tb = imgB ? tex(print(backFit(img, imgB))) : t; // a pump's gaps must stay open, so only bags bleed
+  /* one ring per band: a flattened octagon seen from above, [u across the photo, depth -1..1] */
+  const rings = rows.map((r, i) => {
+    if (!r) return null; const [a, b] = r, w = b - a, v = i / N, seal = bag ? Math.min(1, Math.max(0, v - .04) / .32) : 1;
+    const dz = sz.d / 2 * Math.max(bag && !i ? .01 : .08, Math.min(1, w / wide) ** 2 * (.12 + .88 * seal * (2 - seal)));
+    return { v, a, b, pt: (u, k) => [(u - .5) * sz.w, (.5 - v) * sz.h, k * dz] };
+  }).filter(Boolean);
+  const mk = () => ({ pos: [], uv: [] }), front = mk(), back = mk();
+  const quad = (o, q, uv) => [0, 1, 2, 0, 2, 3].forEach(i => { o.pos.push(...q[i]); o.uv.push(...uv[i]); });
+  /* a strip between two lines of points of neighbouring rings; each point = [u on the ring, depth, u on the photo] */
+  const strip = (o, l, r) => { for (let i = 1; i < rings.length; i++) { const P = rings[i - 1], Q = rings[i], L0 = l(P), L1 = l(Q), R0 = r(P), R1 = r(Q);
+    quad(o, [P.pt(L0[0], L0[1]), Q.pt(L1[0], L1[1]), Q.pt(R1[0], R1[1]), P.pt(R0[0], R0[1])], [[L0[2], 1 - P.v], [L1[2], 1 - Q.v], [R1[2], 1 - Q.v], [R0[2], 1 - P.v]]); } };
+  const fx = [g => g.a, g => g.a + (g.b - g.a) * .14, g => g.b - (g.b - g.a) * .14, g => g.b], fz = [.45, 1, 1, .45];
+  for (let k = 0; k < 3; k++) {
+    strip(front, g => [fx[k](g), fz[k], fx[k](g)], g => [fx[k + 1](g), fz[k + 1], fx[k + 1](g)]);
+    strip(back, g => [fx[3 - k](g), -fz[3 - k], 1 - fx[3 - k](g)], g => [fx[2 - k](g), -fz[2 - k], 1 - fx[2 - k](g)]);
+  }
+  /* side gussets belong to the two sheets: each face's print wraps round to a shallow crease in the middle */
+  const rim = (e, z) => g => [g[e], z, g[e]], crease = (e, s) => g => [g[e] + (g.b - g.a) * s, 0, g[e] + (g.b - g.a) * s * 3];
+  const turn = f => g => { const [u, z, p] = f(g); return [u, z, 1 - p]; };
+  strip(front, crease('a', .03), rim('a', .45)); strip(front, rim('b', .45), crease('b', -.03));
+  strip(back, turn(rim('a', -.45)), turn(crease('a', .03))); strip(back, turn(crease('b', -.03)), turn(rim('b', -.45)));
+  const g = new THREE.Group(), low = rings[rings.length - 1];
+  /* one continuous skin: normals are shared across both sheets and the base, so no joint shows as a hard line */
+  const base = [[fx[0](low), .45], [fx[1](low), 1], [fx[2](low), 1], [fx[3](low), .45], [fx[3](low) - (low.b - low.a) * .03, 0], [fx[3](low), -.45], [fx[2](low), -1], [fx[1](low), -1], [fx[0](low), -.45], [fx[0](low) + (low.b - low.a) * .03, 0]];
+  const floor = mk(); for (let i = 1; i < base.length - 1; i++) for (const [u, k] of [base[0], base[i], base[i + 1]]) { floor.pos.push(...low.pt(u, k)); floor.uv.push(u, 0); }
+  const geos = [front, back, floor].map(o => { const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2)); ge.computeVertexNormals(); return ge; });
+  const sum = {}, key = (P, i) => P.getX(i).toFixed(3) + ' ' + P.getY(i).toFixed(3) + ' ' + P.getZ(i).toFixed(3);
+  geos.slice(0, 2).forEach(ge => { const P = ge.attributes.position; for (let i = 0; i < P.count; i++) (sum[key(P, i)] ||= new THREE.Vector3()).add(new THREE.Vector3().fromBufferAttribute(ge.attributes.normal, i)); });
+  geos.slice(0, 2).forEach(ge => { const P = ge.attributes.position, M = ge.attributes.normal; for (let i = 0; i < P.count; i++) { const v = sum[key(P, i)].clone().normalize(); M.setXYZ(i, v.x, v.y, v.z); } });
+  geos.forEach((ge, i) => g.add(new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ map: i === 2 ? null : i ? tb : t, color: i === 1 && !imgB ? 0xc9c6d2 : i === 2 ? new THREE.Color(col).lerp(new THREE.Color(0xffffff), .55) : 0xffffff, alphaTest: i === 2 ? 0 : .5, roughness: .7, envMapIntensity: .5, side: THREE.DoubleSide }))));
   return g;
 }
 
