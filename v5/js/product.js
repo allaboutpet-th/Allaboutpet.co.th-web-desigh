@@ -1,6 +1,6 @@
 import { byId, PRODUCTS, baht, bitURL, PET, KIND, brandOf, FOOD } from './data.js';
 import { thumb } from './gl.js';
-import { addToCart, esc } from './main.js';
+import { addToCart, esc, TOUCH, clamp } from './main.js';
 import { card, bindAdd } from './shop.js';
 
 export function mountProduct(app, id) {
@@ -18,7 +18,8 @@ export function mountProduct(app, id) {
   const shots = [ph || thumb(id, false, true), ph ? p.pack.back : thumb(id, true, true)].filter(Boolean);
   app.innerHTML = `<div class="pg pd">
   <section class="pd__top" aria-label="${esc(p.th)}">
-    <div class="pd__pic"><img id="pic" src="${esc(shots[0])}" alt="${esc(p.th)} ด้านหน้า">
+    <div class="pd__pic"><div class="pd__zoom" id="zoom"><img id="pic" src="${esc(shots[0])}" alt="${esc(p.th)} ด้านหน้า"></div>
+      <p class="pd__hint">${TOUCH ? 'แตะรูปเพื่อซูม ลากเพื่อเลื่อนดู' : 'เอาเมาส์จ่อที่รูปเพื่อซูม'}</p>
       ${shots.length > 1 ? `<div class="pd__sides" role="group" aria-label="ด้านของสินค้า">${['ด้านหน้า', 'ด้านหลัง'].map((t, i) => `<button type="button" data-side="${i}" aria-pressed="${!i}"><img src="${esc(shots[i])}" alt="">${t}</button>`).join('')}</div>` : ''}</div>
     <div class="buy">
       <p class="crumb"><a href="#shop">ร้านค้า</a> / <a href="#shop-${food ? p.pet : 'care'}">${food ? PET[p.pet] : 'ของใช้'}</a> / ${KIND[p.kind]}</p>
@@ -53,6 +54,15 @@ export function mountProduct(app, id) {
   if (p.hidden) { $('#add').disabled = $('#add2').disabled = $('#buyNow').disabled = true; $('.buy .note').textContent = 'สินค้านี้ปิดการขายชั่วคราว ดูสินค้าอื่นได้ในร้านค้า'; }
   bindAdd($('.related')); upd();
 
-  app.querySelectorAll('[data-side]').forEach(b => b.onclick = () => { const i = +b.dataset.side; $('#pic').src = shots[i]; $('#pic').alt = p.th + (i ? ' ด้านหลัง' : ' ด้านหน้า'); app.querySelectorAll('[data-side]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  app.querySelectorAll('[data-side]').forEach(b => b.onclick = () => { const i = +b.dataset.side; $('#pic').src = shots[i]; $('#zoom').classList.remove('on'); $('#zoom').style.touchAction = ''; $('#pic').alt = p.th + (i ? ' ด้านหลัง' : ' ด้านหน้า'); app.querySelectorAll('[data-side]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  /* magnifier: the photo grows around the point under the mouse; on a phone a tap zooms and a drag looks around */
+  const zoom = $('#zoom'), pic = $('#pic');
+  const aim = e => { const r = zoom.getBoundingClientRect(); pic.style.transformOrigin = `${clamp((e.clientX - r.left) / r.width) * 100}% ${clamp((e.clientY - r.top) / r.height) * 100}%`; };
+  const zoomed = on => zoom.classList.toggle('on', on);
+  let from = null;
+  zoom.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { aim(e); zoomed(true); } else if (zoom.classList.contains('on')) aim(e); });
+  zoom.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') zoomed(false); });
+  zoom.addEventListener('pointerdown', e => from = [e.clientX, e.clientY]);
+  zoom.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 8) return; aim(e); zoomed(!zoom.classList.contains('on')); zoom.style.touchAction = zoom.classList.contains('on') ? 'none' : ''; });
   return { destroy() {} };
 }
