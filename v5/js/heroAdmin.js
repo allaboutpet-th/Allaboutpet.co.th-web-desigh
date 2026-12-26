@@ -64,7 +64,7 @@ export function mountHeroAdmin(M, o) {
     const pool = PRODUCTS.filter(p => !ql || [p.th, p.en, brandOf(p).name, p.id].some(v => String(v || '').toLowerCase().includes(ql)));
     M().innerHTML = o.bar('หน้าแรก', '') + `
       <p class="bad__where">${shared ? '<b class="bad__ok">✓ เชื่อม Supabase</b> ลูกค้าทุกคนเห็นหน้าแรกแบบเดียวกัน' : needSql
-        ? '<b class="bad__warn">ยังไม่ได้รัน SQL หน้าแรก</b> ตอนนี้ตั้งได้แต่เห็นแค่เครื่องนี้ ให้ผู้ดูแลรัน <code>supabase/migrations/20261213000000_home_hero.sql</code> ใน Supabase'
+        ? '<b class="bad__warn">ตอนนี้บันทึกได้เฉพาะเครื่องนี้</b> ลูกค้ายังไม่เห็นสิ่งที่แก้ (รอระบบหลักพร้อม)'
         : 'โหมดเครื่องเดียว: การตั้งค่าเก็บในเบราว์เซอร์นี้'}</p>
       ${shared && o.canEdit && !isManager() ? `<form class="bad__pin" id="hePin"><b>ใส่ PIN ผู้จัดการเพื่อแก้หน้าแรก</b><input id="hePinI" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN ผู้จัดการ" aria-label="PIN ผู้จัดการ"><button class="abtn y" type="submit">ปลดล็อก</button><span class="bad__pinE" id="hePinE" role="alert"></span></form>` : ''}
       <div class="hed">

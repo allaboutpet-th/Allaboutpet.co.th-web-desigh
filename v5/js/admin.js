@@ -11,6 +11,7 @@ import { thumb } from './gl.js';
 import { RM, esc, toast } from './main.js';
 import { STORES } from './stores.js';
 import { coupon } from './promos.js';
+import { paintBoard } from './board.js';
 import { PROMOS, savePromos, resetPromos, promosEdited, byCode, stateOf, STATE, TYPES, DOW, DEFAULTS, dowText, thd, sod, validCode, productsFor, condText, offOf, untilOf } from './codes.js';
 import { ST, flowOf, statusKey, allOrders, patchOrder, stock, setStock, moveStock, LOW, lots, moves, receive, writeOff, daysLeft, expState, EXP_SOON, CARRIERS, cleanTrack, validTrack, trackOf, pickLot } from './ops.js';
 import { xlsx, download } from './xlsx.js';
@@ -138,7 +139,7 @@ export function mountAdmin(app, tab = 'dash') {
       <header class="adm__top"><a class="adm__logo" href="#admin"><img src="img/mark.svg" alt="" width="34" height="34"><span class="disp">ALLABOUTPET</span><b class="disp">STAFF</b></a>
         <span class="adm__who"><i aria-hidden="true">${esc(s.name.slice(0, 1))}</i><span>${esc(s.name)}<small>${esc(roleTh(s))}</small></span></span>
         <a class="adm__shop" href="#home">หน้าร้าน ↗</a><button type="button" class="adm__out" id="admOut">ออกจากระบบ</button></header>
-      <nav class="adm__nav" aria-label="เมนูหลังร้าน">${TABS.filter(([k]) => can(k)).map(([k, l, d]) => `<a href="#admin${k === 'dash' ? '' : '-' + k}" data-t="${k}">${ic(d)}<span>${l}</span></a>`).join('')}</nav>
+      <nav class="adm__nav" aria-label="เมนูหลังร้าน">${TABS.filter(([k]) => can(k)).map(([k, l, d]) => `<a href="#admin${k === 'dash' ? '' : '-' + k}" data-t="${k}">${ic(d)}<span>${l}</span></a>`).join('')}<button type="button" class="adm__more" aria-expanded="false">${ic('M4 6h16M4 12h16M4 18h16')}<span>เมนูอื่น</span></button></nav>
       <div class="adm__main" id="admMain" tabindex="-1"></div>
       <div class="adm__tip" id="admTip" role="tooltip" hidden></div>
     </section>`;
@@ -162,6 +163,11 @@ export function mountAdmin(app, tab = 'dash') {
     if (!can(st.tab)) { const f = TABS.find(([k]) => can(k)), name = TABS.find(([k]) => k === st.tab)?.[1]; if (name) toast(`คุณไม่มีสิทธิ์เปิดหน้า "${name}"`); st.tab = f[0]; history.replaceState(null, '', '#admin' + (f[0] === 'dash' ? '' : '-' + f[0])); }
     /* read-only areas: edit controls are hidden by CSS and every edit path checks can() as well */
     ['orders', 'products', 'stock', 'promos'].forEach(a => document.body.classList.toggle('ro-' + a, !can(a + '.edit')));
+    const nav = app.querySelector('.adm__nav'), more = nav.querySelector('.adm__more'), open = v => { nav.classList.toggle('open', v); more.setAttribute('aria-expanded', v); };
+    more.onclick = () => open(!nav.classList.contains('open'));
+    nav.onclick = e => { if (e.target.closest('a')) open(false); };
+    more.classList.toggle('on', [...nav.querySelectorAll('a')].findIndex(a => a.dataset.t === st.tab) > 3);
+    open(false);
     app.querySelectorAll('.adm__nav a').forEach(a => a.classList.toggle('on', a.dataset.t === st.tab));
     app.querySelectorAll('.adm__nav a').forEach(a => a.toggleAttribute('aria-current', a.dataset.t === st.tab));
     spinOff?.(); spinOff = null;
@@ -1005,7 +1011,7 @@ export function mountAdmin(app, tab = 'dash') {
     const used = rows.filter(r => r.n), tN = used.reduce((a, r) => a + r.n, 0), tD = used.reduce((a, r) => a + r.disc, 0), tV = used.reduce((a, r) => a + r.v, 0);
     const list = rows.filter(r => (f === 'all' || GRP[S[r.p.code]] === f) && (!q || (r.p.code + ' ' + r.p.th).toUpperCase().includes(q))).sort((a, b) => ORD[S[a.p.code]] - ORD[S[b.p.code]] || b.n - a.n);
     charts.pro = { draw: hbars(used.map(r => ({ l: r.p.code, s: r.p.th, v: r.n, c: pColor(r.p), tip: `ส่วนลดรวม ${baht(r.disc)} · ยอดขาย ${baht(r.v)}` })), v => `${num(v)} ครั้ง`), table: { head: ['โค้ด', 'ใช้', 'ส่วนลดรวม', 'ยอดขาย'], rows: used.map(r => [r.p.code, num(r.n), baht(r.disc), baht(r.v)]) } };
-    M().innerHTML = bar('โปรโมชั่น', `<div class="adm__tools"><button type="button" class="abtn y" id="cdAdd">${ic('M12 5v14M5 12h14')}สร้างโค้ดใหม่</button></div>`) + rangeBar(w) + `
+    M().innerHTML = bar('โปรโมชั่น', `<div class="adm__tools"><button type="button" class="abtn y" id="cdAdd">${ic('M12 5v14M5 12h14')}สร้างโค้ดใหม่</button></div>`) + `<div id="boardBox"></div>` + rangeBar(w) + `
       <div class="kpis k4">
         <div class="kpi big"><span>โค้ดที่ใช้งานอยู่</span><b class="disp">${cnt.live}</b></div>
         <div class="kpi"><span>ใช้โค้ด · ${esc(w.name)}</span><b class="disp">${num(tN)}</b></div>
@@ -1023,6 +1029,7 @@ export function mountAdmin(app, tab = 'dash') {
         <div class="pcl__ft"><label class="sw"><input type="checkbox" data-on ${p.on ? 'checked' : ''} aria-label="เปิดใช้โค้ด ${esc(p.code)}"><span></span>${p.on ? 'เปิด' : 'ปิด'}</label><button type="button" class="abtn sm" data-cedit>${ic('M4 20h4L19 9l-4-4L4 16zM14 6l4 4')}แก้ไข</button></div></li>`; }).join('') || '<li class="empty">ไม่พบโค้ดที่ตรงกับตัวกรอง</li>'}</ul>
       ${promosEdited() ? `<p class="pcl__reset"><button type="button" class="ped__lnk" id="cdReset">คืนค่าโค้ดตัวอย่างทั้งหมด</button></p>` : ''}`;
     wire();
+    paintBoard(M().querySelector('#boardBox'), can('promos.edit'));
     const cq = M().querySelector('#cq'); cq.oninput = () => { st.cq = cq.value; clearTimeout(cq._t); cq._t = setTimeout(() => { promos(); const n = M().querySelector('#cq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 220); };
     M().querySelectorAll('[data-cf]').forEach(x => x.onclick = () => { st.cf = x.dataset.cf; promos(); });
     M().querySelector('#cdAdd').onclick = () => openCode(null);

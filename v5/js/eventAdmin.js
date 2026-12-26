@@ -26,7 +26,7 @@ export function mountEventAdmin(M, o) {
 
   const thumbOf = e => `<span class="eva__th eva__th--${e.shape}" style="--c:${e.color || '#F1CD7E'}">${e.photo ? `<img src="${esc(e.photo)}" alt="">` : '<b class="disp">EV</b>'}</span>`;
   function editor() {
-    const e = cur(); if (!e) return `<div class="eva__empty"><p>ยังไม่มีกิจกรรม</p>${ed() ? '<button type="button" class="abtn y" data-new>+ เพิ่มกิจกรรมแรก</button>' : ''}</div>`;
+    const e = cur(); if (!e) return `<div class="eva__empty"><p>ยังไม่มีกิจกรรม กดปุ่ม “+ เพิ่มกิจกรรม” เพื่อเริ่ม</p></div>`;
     const dis = ed() ? '' : 'disabled';
     return `<div class="eva__ed">
       <div class="eva__pv">${thumbOf(e)}<p><small>${esc(thDate(e.date) || 'ยังไม่ใส่วันที่')}</small><b>${esc(e.title || 'ยังไม่มีชื่อ')}</b><span>${esc(e.place || '')}</span></p></div>
@@ -46,7 +46,7 @@ export function mountEventAdmin(M, o) {
   function draw() {
     M().innerHTML = o.bar('กิจกรรม', '') + `
       <p class="bad__where">${shared ? '<b class="bad__ok">✓ เชื่อม Supabase</b> ลูกค้าทุกคนเห็นกิจกรรมชุดเดียวกัน' : needSql
-        ? '<b class="bad__warn">ยังไม่ได้รัน SQL กิจกรรม</b> ตอนนี้แก้ได้แต่เห็นแค่เครื่องนี้ ให้ผู้ดูแลรัน <code>supabase/migrations/20261214000000_events.sql</code> ใน Supabase'
+        ? '<b class="bad__warn">ตอนนี้บันทึกได้เฉพาะเครื่องนี้</b> ลูกค้ายังไม่เห็นสิ่งที่แก้ (รอระบบหลักพร้อม)'
         : 'โหมดเครื่องเดียว: กิจกรรมเก็บในเบราว์เซอร์นี้'} · <a href="#events" target="_blank" rel="noopener">เปิดหน้ากิจกรรม ↗</a></p>
       ${shared && o.canEdit && !isManager() ? `<form class="bad__pin" id="evPin"><b>ใส่ PIN ผู้จัดการเพื่อแก้กิจกรรม</b><input id="evPinI" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN ผู้จัดการ" aria-label="PIN ผู้จัดการ"><button class="abtn y" type="submit">ปลดล็อก</button><span class="bad__err" id="evPinE" role="alert"></span></form>` : ''}
       ${!savedEvents() ? '<p class="bad__where"><b class="bad__warn">หน้ากิจกรรมตอนนี้แสดงตัวอย่าง 6 งาน</b> เพิ่มกิจกรรมจริงแล้วกดบันทึก ตัวอย่างจะหายไปเอง</p>' : ''}
@@ -56,7 +56,7 @@ export function mountEventAdmin(M, o) {
             ${ed() ? `<div class="hed__a"><button type="button" class="abtn sm" data-up="${i}" ${i ? '' : 'disabled'} aria-label="เลื่อนขึ้น">↑</button><button type="button" class="abtn sm" data-dn="${i}" ${i < d.length - 1 ? '' : 'disabled'} aria-label="เลื่อนลง">↓</button><button type="button" class="abtn sm" data-rm="${i}" aria-label="ลบ ${esc(e.title)}">ลบ</button></div>` : ''}</li>`).join('')}</ol>
           ${ed() ? `<button type="button" class="abtn y eva__new" data-new ${d.length >= EV_MAX ? 'disabled' : ''}>+ เพิ่มกิจกรรม</button>` : ''}
         </section>
-        <section class="acard eva__edit"><header><h2>${cur() ? 'แก้กิจกรรม' : 'กิจกรรม'}</h2><p>ใส่รูปได้ทุกขนาด ทั้งแนวตั้ง แนวนอน สี่เหลี่ยม หรือให้แสดงเป็นวงกลม</p></header>${editor()}</section>
+        <section class="acard eva__edit"><header><h2>${cur() ? 'แก้กิจกรรม' : 'รายละเอียด'}</h2><p>ใส่รูปได้ทุกขนาด ทั้งแนวตั้ง แนวนอน สี่เหลี่ยม หรือให้แสดงเป็นวงกลม</p></header>${editor()}</section>
       </div>
       ${ed() ? `<div class="hed__save${dirty() ? ' on' : ''}"><p id="evMsg" role="status">${dirty() ? 'มีการแก้ไขที่ยังไม่ได้บันทึก' : 'บันทึกแล้ว ตรงกับหน้าเว็บ'}</p>
         <button type="button" class="abtn" id="evUndo" ${dirty() ? '' : 'disabled'}>ยกเลิกที่แก้</button><button type="button" class="abtn y" id="evSave" ${dirty() && !saving ? '' : 'disabled'}>${saving ? 'กำลังบันทึก…' : 'บันทึก'}</button></div>` : ''}`;
