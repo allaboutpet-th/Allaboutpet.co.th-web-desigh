@@ -1,0 +1,2 @@
+[functions.db-proxy]
+verify_jwt = false
