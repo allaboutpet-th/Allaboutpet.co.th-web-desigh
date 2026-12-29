@@ -3,14 +3,14 @@
    The session is an httpOnly cookie (aap_m, 30 days); the database keeps only its sha256.
    Passwords are scrypt "salt:hash" like the old site, so imported members keep their passwords.
    Vercel Environment Variables (never in the site's files):
-     SUPABASE_SECRET_KEY                                    (already set for the LINE payments)
+     DB_PROXY_KEY                                           (same as for the LINE payments)
      GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET     (Google sign-in; same client as the old site)
      LINE_LOGIN_CHANNEL_ID, LINE_LOGIN_CHANNEL_SECRET       (LINE Login channel; same as the old site)
      MEMBER_ORIGINS  (optional) other addresses that show this site through a rewrite, e.g. https://allaboutpet.co.th
    The Google / LINE redirect URI is this site's root with a slash, e.g. https://allaboutpet.co.th/ */
 import { createHash, createPublicKey, randomBytes, scryptSync, timingSafeEqual, verify } from 'node:crypto';
+import { DB } from './_pay.js';
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://axyvtwvoyhalgrjgasvp.supabase.co';
 const env = k => process.env[k] || '';
 const COOKIE = 'aap_m', DAYS = 30;
 const sha = v => createHash('sha256').update(v).digest('hex');
@@ -18,10 +18,10 @@ const rand = () => randomBytes(32).toString('hex');
 class Fail extends Error { constructor(status, message) { super(message); this.status = status; } }
 
 async function rpc(fn, args) {
-  const key = env('SUPABASE_SECRET_KEY'); if (!key) throw new Fail(503, 'ระบบสมาชิกยังไม่พร้อม (ยังไม่ได้ตั้ง SUPABASE_SECRET_KEY)');
+  const key = env('DB_PROXY_KEY'); if (!key) throw new Fail(503, 'ระบบสมาชิกยังไม่พร้อม (ยังไม่ได้ตั้ง DB_PROXY_KEY)');
   let r; try {
-    r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', signal: AbortSignal.timeout(10000),
-      headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+    r = await fetch(`${DB}/rpc/${fn}`, { method: 'POST', signal: AbortSignal.timeout(10000),
+      headers: { 'x-proxy-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
   } catch { throw new Fail(503, 'ติดต่อระบบสมาชิกไม่ได้ กรุณาลองอีกครั้ง'); }
   const body = await r.json().catch(() => null);
   if (r.ok) return body;

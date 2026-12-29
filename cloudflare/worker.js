@@ -1,8 +1,8 @@
 /* aap-fallback: the backup used only while Supabase is over quota. D1 (binding DB) holds a copy of the public shop
    settings (refreshed by the cron) and takes orders in the meantime. Secret STAFF_CODE (8+ characters) opens the
    staff order list. Deploy notes: cloudflare/README.md */
-const SB = 'https://axyvtwvoyhalgrjgasvp.supabase.co/rest/v1/';
-const KEY = 'sb_publishable_0FT1qMMcjS-iaMZG_JKUSA_V5cZCDZp'; // public key, same as v5/js/spinConfig.js
+const SB = 'https://raavloowfyaskgdtujki.supabase.co/rest/v1/';
+const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJhYXZsb293Znlhc2tnZHR1amtpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MDUxMzAsImV4cCI6MjExNDA4MTEzMH0.xBFooq3tdamEVjFa0p4C9ZWKvBTgQxMI6x7YvYuM0-0'; // public key, same as v5/js/spinConfig.js
 const Q = {
   packs: 'shop_pack?select=product_id,pack,color',
   banners: 'shop_banner?select=*&order=slot,sort,id',

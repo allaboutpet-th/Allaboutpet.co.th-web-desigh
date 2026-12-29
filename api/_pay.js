@@ -1,7 +1,7 @@
 /* Server helpers for paying through the LINE OA (Vercel functions in /api).
    Secrets come only from Vercel Environment Variables, never from the site's own files:
      LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN  (Messaging API channel of the OA)
-     SUPABASE_SECRET_KEY                             (sb_secret_…, calls the shop_line_* functions)
+     DB_PROXY_KEY                                    (same value as the database's PROXY_KEY secret; calls the shop_line_* functions)
      EASYSLIP_API_KEY                                (optional: checks slips automatically)
      PAY_PROMPTPAY_ID, PAY_BANK_CODE, PAY_BANK_ACCOUNT (where the money goes; slips are matched to the account)
      LINE_STAFF_TO                                   (optional: LINE user/group id told about each payment) */
@@ -9,14 +9,16 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import qrcode from '../v5/js/vendor/qrcode.js';
 
-export const SUPABASE_URL = process.env.SUPABASE_URL || 'https://axyvtwvoyhalgrjgasvp.supabase.co';
+export const SUPABASE_URL = 'https://raavloowfyaskgdtujki.supabase.co';
 const env = k => process.env[k] || '';
+/* the database's service_role key stays inside it: secret calls go through supabase/functions/db-proxy */
+export const DB = SUPABASE_URL + '/functions/v1/db-proxy/rest/v1';
 
 export async function rpc(fn, args) {
-  const key = env('SUPABASE_SECRET_KEY');
-  if (!key) throw Error('SUPABASE_SECRET_KEY missing');
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-    method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+  const key = env('DB_PROXY_KEY');
+  if (!key) throw Error('DB_PROXY_KEY missing');
+  const r = await fetch(`${DB}/rpc/${fn}`, {
+    method: 'POST', headers: { 'x-proxy-key': key, 'Content-Type': 'application/json' },
     body: JSON.stringify(args), signal: AbortSignal.timeout(10000),
   });
   const body = await r.json().catch(() => null);

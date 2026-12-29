@@ -3,7 +3,7 @@
    per page view. A manager who just saved reads Supabase directly (see v5/js/cdn.js), so they never see a stale copy. */
 import { SUPABASE_URL } from './_pay.js';
 
-const KEY = process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_0FT1qMMcjS-iaMZG_JKUSA_V5cZCDZp'; // public key, same as v5/js/spinConfig.js
+const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJhYXZsb293Znlhc2tnZHR1amtpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MDUxMzAsImV4cCI6MjExNDA4MTEzMH0.xBFooq3tdamEVjFa0p4C9ZWKvBTgQxMI6x7YvYuM0-0'; // public key, same as v5/js/spinConfig.js
 const Q = {
   packs: 'shop_pack?select=product_id,pack,color',
   banners: 'shop_banner?select=*&order=slot,sort,id',
