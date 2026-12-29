@@ -1,7 +1,7 @@
 /* Server helpers for paying through the LINE OA (Vercel functions in /api).
    Secrets come only from Vercel Environment Variables, never from the site's own files:
      LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN  (Messaging API channel of the OA)
-     DB_PROXY_KEY                                    (same value as the database's PROXY_KEY secret; calls the shop_line_* functions)
+     DB_PROXY_KEY                                    (long random key; its sha256 is in supabase/bolt/gate.sql; calls the shop_line_* functions)
      EASYSLIP_API_KEY                                (optional: checks slips automatically)
      PAY_PROMPTPAY_ID, PAY_BANK_CODE, PAY_BANK_ACCOUNT (where the money goes; slips are matched to the account)
      LINE_STAFF_TO                                   (optional: LINE user/group id told about each payment) */
@@ -11,16 +11,17 @@ import qrcode from '../v5/js/vendor/qrcode.js';
 
 export const SUPABASE_URL = 'https://raavloowfyaskgdtujki.supabase.co';
 const env = k => process.env[k] || '';
-/* the database's service_role key stays inside it: secret calls go through supabase/functions/db-proxy */
-export const DB = SUPABASE_URL + '/functions/v1/db-proxy/rest/v1';
+export const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJhYXZsb293Znlhc2tnZHR1amtpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MDUxMzAsImV4cCI6MjExNDA4MTEzMH0.xBFooq3tdamEVjFa0p4C9ZWKvBTgQxMI6x7YvYuM0-0'; // public key, same as v5/js/spinConfig.js
+/* the database's service_role key stays inside it: secret calls go through public.svc (supabase/bolt/gate.sql) */
+export const svc = (fn, args, key) => fetch(`${SUPABASE_URL}/rest/v1/rpc/svc`, {
+  method: 'POST', headers: { apikey: ANON_KEY, 'x-proxy-key': key, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ p_fn: fn, p_args: args }), signal: AbortSignal.timeout(10000),
+});
 
 export async function rpc(fn, args) {
   const key = env('DB_PROXY_KEY');
   if (!key) throw Error('DB_PROXY_KEY missing');
-  const r = await fetch(`${DB}/rpc/${fn}`, {
-    method: 'POST', headers: { 'x-proxy-key': key, 'Content-Type': 'application/json' },
-    body: JSON.stringify(args), signal: AbortSignal.timeout(10000),
-  });
+  const r = await svc(fn, args, key);
   const body = await r.json().catch(() => null);
   if (!r.ok) throw Error(`${fn}: ${body?.message || r.status}`);
   return body;

@@ -9,7 +9,7 @@
      MEMBER_ORIGINS  (optional) other addresses that show this site through a rewrite, e.g. https://allaboutpet.co.th
    The Google / LINE redirect URI is this site's root with a slash, e.g. https://allaboutpet.co.th/ */
 import { createHash, createPublicKey, randomBytes, scryptSync, timingSafeEqual, verify } from 'node:crypto';
-import { DB } from './_pay.js';
+import { svc } from './_pay.js';
 
 const env = k => process.env[k] || '';
 const COOKIE = 'aap_m', DAYS = 30;
@@ -19,13 +19,11 @@ class Fail extends Error { constructor(status, message) { super(message); this.s
 
 async function rpc(fn, args) {
   const key = env('DB_PROXY_KEY'); if (!key) throw new Fail(503, 'ระบบสมาชิกยังไม่พร้อม (ยังไม่ได้ตั้ง DB_PROXY_KEY)');
-  let r; try {
-    r = await fetch(`${DB}/rpc/${fn}`, { method: 'POST', signal: AbortSignal.timeout(10000),
-      headers: { 'x-proxy-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
-  } catch { throw new Fail(503, 'ติดต่อระบบสมาชิกไม่ได้ กรุณาลองอีกครั้ง'); }
+  let r; try { r = await svc(fn, args, key); }
+  catch { throw new Fail(503, 'ติดต่อระบบสมาชิกไม่ได้ กรุณาลองอีกครั้ง'); }
   const body = await r.json().catch(() => null);
   if (r.ok) return body;
-  if (body?.code === 'PGRST202') throw new Fail(503, 'ระบบสมาชิกยังไม่พร้อม (ยังไม่ได้รัน SQL 20261222000000_member_auth.sql)');
+  if (body?.code === 'PGRST202') throw new Fail(503, 'ระบบสมาชิกยังไม่พร้อม (ยังไม่ได้รัน SQL supabase/bolt/gate.sql)');
   const status = { P0409: 409, P0410: 410, P0400: 400 }[body?.code];
   if (status) throw new Fail(status, body.message);
   console.error('member rpc', fn, r.status, body?.message);
