@@ -19,7 +19,7 @@ export const svc = (fn, args, key) => fetch(`${SUPABASE_URL}/rest/v1/rpc/svc`, {
 });
 
 export async function rpc(fn, args) {
-  const key = env('DB_PROXY_KEY');
+  const key = env('DB_PROXY_KEY') || env('PROXY_KEY');
   if (!key) throw Error('DB_PROXY_KEY missing');
   const r = await svc(fn, args, key);
   const body = await r.json().catch(() => null);

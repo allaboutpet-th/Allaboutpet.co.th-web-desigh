@@ -18,7 +18,7 @@ const rand = () => randomBytes(32).toString('hex');
 class Fail extends Error { constructor(status, message) { super(message); this.status = status; } }
 
 async function rpc(fn, args) {
-  const key = env('DB_PROXY_KEY'); if (!key) throw new Fail(503, 'ระบบสมาชิกยังไม่พร้อม (ยังไม่ได้ตั้ง DB_PROXY_KEY)');
+  const key = env('DB_PROXY_KEY') || env('PROXY_KEY'); if (!key) throw new Fail(503, 'ระบบสมาชิกยังไม่พร้อม (ยังไม่ได้ตั้ง DB_PROXY_KEY)');
   let r; try { r = await svc(fn, args, key); }
   catch { throw new Fail(503, 'ติดต่อระบบสมาชิกไม่ได้ กรุณาลองอีกครั้ง'); }
   const body = await r.json().catch(() => null);
