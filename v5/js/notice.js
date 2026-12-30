@@ -7,6 +7,7 @@ const show = () => {
   const d = document.createElement('dialog');
   d.className = 'wip'; d.setAttribute('aria-labelledby', 'wipT'); d.setAttribute('data-lenis-prevent', '');
   d.innerHTML = `<form method="dialog">
+    <button class="wip__x" aria-label="ปิดหน้าต่าง">✕</button>
     <svg viewBox="0 0 120 108" aria-hidden="true"><path d="M60 6 115 101H5Z" fill="#FFD21F" stroke="#000" stroke-width="7" stroke-linejoin="round"/><path d="M60 38v32" stroke="#000" stroke-width="11" stroke-linecap="round"/><circle cx="60" cy="86" r="6.5"/></svg>
     <h2 id="wipT">เว็บอยู่ระหว่างพัฒนา</h2>
     <p>กำลังปรับปรุงอยู่ บางส่วนอาจยังใช้งานได้ไม่ครบ</p>
