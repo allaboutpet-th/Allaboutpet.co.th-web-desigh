@@ -10,7 +10,7 @@ import { setHero } from './data.js';
 
 export const HERO_DEFAULT = {
   items: ['hills-dog-adult', 'hills-cat-adult', 'hills-cd-dog', 'chicken', 'salmon', 'lamb', 'tuna', 'duck'].map(id => ({ id })),
-  stickers: true, burst: '100%', burstSub: 'เนื้อแท้', ring: 'SLOW BAKED ✦ อบช้า', mascot: '', mascotSide: 'right',
+  stickers: true, burst: 'PET', burstSub: 'SHOP', ring: 'PET SHOP ✦ ร้านสัตว์เลี้ยง', mascot: '', mascotSide: 'right',
 };
 export const HERO_MAX = 8;
 const LK = 'aap-hero';

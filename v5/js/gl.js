@@ -124,7 +124,7 @@ export function drawBack(p, W) {
   const bx = W * .58, by = H * .82, bw = W * .34, bh = H * .1; c.fillStyle = '#fff'; c.fillRect(bx, by, bw, bh); c.strokeRect(bx, by, bw, bh);
   c.fillStyle = '#000'; let seed = p.id.length * 97; for (let x = bx + 10; x < bx + bw - 10;) { seed = (seed * 9301 + 49297) % 233280; const ww = 2 + (seed / 233280) * 6; if (seed % 3) c.fillRect(x, by + 10, ww, bh - 34); x += ww + 3; }
   c.font = `400 ${W * .022}px Anuphan`; c.textAlign = 'center'; c.fillText('8 850000 ' + (100000 + p.id.length * 4321), bx + bw / 2, by + bh - 10);
-  c.textAlign = 'left'; c.font = `800 ${W * .04}px Kanit`; c.fillText('อบช้า ไม่เร่ง', x0, H * .86);
+  c.textAlign = 'left'; c.font = `800 ${W * .04}px Kanit`; c.fillText('เพื่อนซี้สี่ขา', x0, H * .86);
   c.font = `400 ${W * .028}px Anuphan`; c.fillText('ฉลากตัวอย่าง (สินค้าสมมุติ)', x0, H * .9);
   return cv;
 }

@@ -23,7 +23,7 @@ export function mountShop(app, f0, b0) {
   let back = null; try { back = JSON.parse(sessionStorage.getItem('aap-shop-pg') || 'null'); sessionStorage.removeItem('aap-shop-pg'); } catch {}
   const brands = new Set(b0 && BRANDS.some(b => b.id === b0) ? [b0] : []), kinds = new Set();
   app.innerHTML = `<section class="shead"><h1 class="disp" id="sWord" aria-label="${WORD(f)}">${letters(WORD(f))}</h1>
-      <p>อาหารเม็ด อาหารเปียก และขนม ${BRANDS.length} แบรนด์ ทุกสูตรเนื้อแท้มาก่อน</p></section>
+      <p>อาหาร ขนม และของใช้ ${BRANDS.length} แบรนด์ เลือกให้ตรงกับน้อง</p></section>
     ${slotHTML('shop', 'bnrs--shop')}
     <section class="bbar" aria-labelledby="bbarH"><h2 class="bbar__h" id="bbarH">เลือกตามแบรนด์</h2>
       <div class="bbar__row">${BRANDS.map(b => `<button type="button" class="bt" data-brand="${b.id}" style="--bc:${b.color}" aria-pressed="false"><span class="bt__n disp">${b.name}</span><span class="bt__t">${b.th}</span><span class="bt__c">${PRODUCTS.filter(p => p.brand === b.id).length} สินค้า</span></button>`).join('')}</div></section>

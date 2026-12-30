@@ -10,9 +10,9 @@ import { Pour, Bowl, hexRGB, starburst, ringBadge, eyesSVG, smileySVG, icon, jig
 const SLOTS = [[0, 0, 430, 0, 0], [245, 24, 330, 4, 16], [452, 44, 312, 8, 26], [660, 80, 296, 12, 34], [860, 118, 280, 15, 40]];
 const glide = bezier(.25, .75, .2, 1), rise = bezier(.16, 1, .3, 1);
 const STEPS = [
-  ['REAL MEAT FIRST', 'เนื้อแท้เป็นวัตถุดิบอันดับหนึ่งเสมอ ดูได้จากฉลาก', 'เนื้อแท้'],
+  ['PICK FOR YOUR PET', 'เลือกให้ตรงกับชนิด อายุ และความต้องการของน้อง', 'เลือก'],
   ['READ THE BACK', 'พลิกถุงดู ตารางโภชนาการอ่านจบในสิบวินาที', 'ฉลาก'],
-  ['SLOW BAKED', 'อบช้าที่ 90°C ทีละถาด เม็ดหอม กรอบ ย่อยง่าย', 'อบช้า'],
+  ['MANY BRANDS', 'รวมอาหาร อาหารเสริม และของใช้หลายแบรนด์ไว้ที่เดียว', 'แบรนด์'],
   ['', 'สูตรที่คุณเลือก พร้อมส่งถึงหน้าบ้าน', 'สูตรนี้'],
 ];
 const ANG = [0, 180, 360, 720];
@@ -57,21 +57,21 @@ export function mountHome(app, withIntro) {
   <canvas class="pourcv" id="pour" aria-hidden="true"></canvas>
   <section class="inside" id="inside" aria-label="ในถุงมีอะไร">
     <svg class="tide" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path id="tideF" fill="#000"/><path id="tideR" fill="none" stroke="var(--flav)" stroke-width="5"/></svg>
-    <div class="pin"><h2 class="in-head" id="inHead"><span id="inEn">REAL MEAT FIRST</span><span class="in-th" id="inTh"></span></h2>
+    <div class="pin"><h2 class="in-head" id="inHead"><span id="inEn">PICK FOR YOUR PET</span><span class="in-th" id="inTh"></span></h2>
       <div class="in-steps" id="inSteps">${STEPS.map((s, i) => `<button type="button" data-i="${i}"><b>0${i + 1}</b><span>${s[2]}</span></button>`).join('')}</div>
       <div id="inBar"></div>
     </div>
   </section>
   <section class="hours" id="hours" aria-label="ได้เวลากินแล้ว">
     <div class="pin">
-      <span class="edge e1">อบช้า 90°C</span><span class="edge e2">เนื้อแท้ก่อนเสมอ</span><span class="edge e3">ส่งทั่วไทย</span><span class="edge e4">ฉลากอ่านง่าย</span>
+      <span class="edge e1">หน้าร้าน 4 สาขา</span><span class="edge e2">หลายแบรนด์ให้เลือก</span><span class="edge e3">ส่งทั่วไทย</span><span class="edge e4">ฉลากอ่านง่าย</span>
       <div class="drift dk" aria-hidden="true">${['paw','spark','bolt','plus','paw','ring'].map((k,i)=>icon(k,'dr'+(i%3))).join('')}</div>
       <div class="hw" id="hw"><span class="hl disp">DINNER</span><span class="hl disp">O'CLOCK</span><span class="hth">ได้เวลากินแล้ว เขย่าถุงทีไร น้องวิ่งมาทุกที</span>
         <nav class="hbr" aria-label="แบรนด์ในร้าน"><span class="hbr__k">${BRANDS.length} แบรนด์ในร้าน</span><div class="hbr__row">${BRANDS.map((b, i) => `<a class="hbt" href="#brand-${b.id}" style="--bc:${b.color};--i:${i}"><span class="hbt__n disp">${b.name}</span><span class="hbt__c">${PRODUCTS.filter(p => p.brand === b.id).length} สินค้า <span aria-hidden="true">→</span></span></a>`).join('')}</div></nav></div>
     </div>
   </section>
   ${slotHTML('home', 'bnrs--home')}
-  <div class="ribbon" aria-hidden="true"><svg viewBox="0 0 1440 240" preserveAspectRatio="none"><path id="rbP" d="M-260 120 C 120 40, 380 220, 760 190 S 1300 40, 1700 110" fill="none" stroke="#fff" stroke-width="110"/><text dy="22"><textPath id="rbT" href="#rbP">${'REAL FOOD FOR REAL PETS ✦ อบช้า เนื้อแท้ ✦ '.repeat(6)}</textPath></text></svg></div>
+  <div class="ribbon" aria-hidden="true"><svg viewBox="0 0 1440 240" preserveAspectRatio="none"><path id="rbP" d="M-260 120 C 120 40, 380 220, 760 190 S 1300 40, 1700 110" fill="none" stroke="#fff" stroke-width="110"/><text dy="22"><textPath id="rbT" href="#rbP">${'ALL ABOUT PET ✦ อาหาร ของใช้ ของเล่น ✦ '.repeat(6)}</textPath></text></svg></div>
   <section class="bento" id="bento" aria-label="เลือกให้น้อง">
     <div class="sechead"><h2><span class="kin"><span>PICK FOR</span></span><span class="kin"><span>YOUR PET</span></span></h2>
       <p>เลือกตามประเภทน้อง หรือคำนวณปริมาณอาหารต่อวัน</p></div>

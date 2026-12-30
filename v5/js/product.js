@@ -49,7 +49,7 @@ export function mountProduct(app, id) {
   </section>
   <section class="pd__info">
     <div class="pd__box"><h2>${food ? "What's inside" : 'Made for'}</h2><p>${esc(p.blurb || 'รายละเอียดเพิ่มเติมเร็วๆ นี้')}</p>${p.ing ? `<p>${esc(p.ing)}</p>` : ''}
-      <div class="chiprow">${p.bits.map(k => `<span><img src="${bitURL(k)}" alt="">${({ drum: 'ไก่', fish: 'ปลา', pumpkin: 'ฟักทอง', potato: 'มันหวาน', pea: 'ถั่วลันเตา', leaf: 'ผักและสาหร่าย', berry: 'เบอร์รี่', kibble: 'เม็ดอบช้า', bone: 'เคี้ยวเพลิน' })[k]}</span>`).join('')}</div></div>
+      <div class="chiprow">${p.bits.map(k => `<span><img src="${bitURL(k)}" alt="">${({ drum: 'ไก่', fish: 'ปลา', pumpkin: 'ฟักทอง', potato: 'มันหวาน', pea: 'ถั่วลันเตา', leaf: 'ผักและสาหร่าย', berry: 'เบอร์รี่', kibble: 'เม็ดอาหาร', bone: 'เคี้ยวเพลิน' })[k]}</span>`).join('')}</div></div>
     <div class="pd__box"><h2>Read the back</h2>
       <table class="ntable"><tbody>${!food ? info.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('') : ''}${!food ? '' : Object.entries(nut).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}${food ? `<tr><td>พลังงาน</td><td>${p.kcal ? p.kcal.toLocaleString() + ' kcal/kg' : '—'}</td></tr>` : ''}</tbody></table></div>
 ${calc ? '' : feedBox}
