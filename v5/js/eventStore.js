@@ -14,7 +14,7 @@ export const EV_COLORS = ['#F1CD7E', '#DF9A90', '#E9B4CA', '#ABDC93', '#90C0DF',
 
 /* samples until the shop adds its own: no photos, clearly marked, so nothing here pretends to be a real record */
 export const EV_SAMPLE = [
-  ['ตัวอย่าง: วันเปิดสาขา', 'portrait', '#F1CD7E'], ['ตัวอย่าง: ชิมอาหารอบช้า', 'wide', '#DF9A90'], ['ตัวอย่าง: ออกบูธงานสัตว์เลี้ยง', 'square', '#90C0DF'],
+  ['ตัวอย่าง: วันเปิดสาขา', 'portrait', '#F1CD7E'], ['ตัวอย่าง: ชิมขนมน้องหมา', 'wide', '#DF9A90'], ['ตัวอย่าง: ออกบูธงานสัตว์เลี้ยง', 'square', '#90C0DF'],
   ['ตัวอย่าง: วันรับเลี้ยงน้องหมาแมว', 'round', '#ABDC93'], ['ตัวอย่าง: เวิร์กช็อปอ่านฉลาก', 'portrait', '#BDAAE6'], ['ตัวอย่าง: 12.12 หมุนวงล้อ', 'wide', '#E9B4CA'],
 ].map(([title, shape, color], i) => ({ id: 'sample-' + (i + 1), title, place: 'สถานที่จัดงาน', date: '', shape, color, photo: '', more: [], sample: true,
   text: 'นี่คือกิจกรรมตัวอย่าง ใส่รูปจริง ชื่องาน สถานที่ และเรื่องราวของงานได้ที่หลังร้าน → กิจกรรม' }));

@@ -103,7 +103,7 @@ function footer() {
       <div class="ft__side">
         <img class="ft__crest" src="img/crest.svg" alt="ตรา All About Pet" width="150" height="150" loading="lazy">
         <h3>อาหารที่อ่านฉลากแล้วเข้าใจ</h3>
-        <p>ALLABOUTPET อบอาหารหมาแมวแบบช้า เนื้อแท้มาก่อนเสมอ ส่งทั่วไทย ส่งฟรีเมื่อช้อปครบ ${baht(SHIP_FREE)}</p>
+        <p>ALLABOUTPET รวมอาหาร อาหารเสริม และของเล่นสำหรับน้องหมาน้องแมว ส่งทั่วไทย ส่งฟรีเมื่อช้อปครบ ${baht(SHIP_FREE)}</p>
         <p>แชตกับเราได้ทุกวัน 9:00–21:00<br>LINE @allaboutpet</p>
         <div class="ft__soc"><a href="https://www.instagram.com/" rel="noopener">Instagram</a><a href="https://www.tiktok.com/" rel="noopener">TikTok</a><a href="https://www.facebook.com/" rel="noopener">Facebook</a></div>
       </div>
@@ -235,7 +235,7 @@ async function go() {
     cur = r.v === 'admin' ? mountAdmin(app, r.tab) : r.v === 'desk' ? mountDeskPage(app) : r.v === 'spin' ? mountSpinPage(app) : r.v === 'cart' ? mountCart(app) : r.v === 'checkout' ? mountCheckout(app) : r.v === 'done' ? mountDone(app, r.no) : r.v === 'profile' ? mountProfile(app) : r.v === 'promos' ? mountPromos(app) : r.v === 'stores' ? mountStores(app) : r.v === 'events' ? mountEvents(app) : r.v === 'auth' ? mountAuth(app, r.m) : r.v === 'product' ? mountProduct(app, r.id) : r.v === 'shop' ? mountShop(app, r.f, r.b) : mountHome(app, first && !RM);
     if (!first) cur.enter?.();
     cur.key = JSON.stringify(r);
-    document.title = r.v === 'admin' ? 'หลังร้าน | ALLABOUTPET' : r.v === 'desk' ? 'วงล้อ 12.12 พนักงาน | ALLABOUTPET' : r.v === 'spin' ? '12.12 Spin & Win | ALLABOUTPET' : r.v === 'cart' ? 'ตะกร้าของฉัน | ALLABOUTPET' : r.v === 'checkout' ? 'ชำระเงิน | ALLABOUTPET' : r.v === 'done' ? 'สั่งซื้อสำเร็จ | ALLABOUTPET' : r.v === 'profile' ? 'โปรไฟล์ของฉัน | ALLABOUTPET' : r.v === 'promos' ? 'โปรโมชั่น | ALLABOUTPET' : r.v === 'stores' ? 'สาขาของเรา | ALLABOUTPET' : r.v === 'events' ? 'กิจกรรมของเรา | ALLABOUTPET' : r.v === 'auth' ? (me() ? 'บัญชีของฉัน' : r.m === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก') + ' | ALLABOUTPET' : r.v === 'product' ? `${byId(r.id).th} | ALLABOUTPET` : r.v === 'shop' ? 'ร้านค้า | ALLABOUTPET' : 'ALLABOUTPET อาหารสัตว์อบช้า';
+    document.title = r.v === 'admin' ? 'หลังร้าน | ALLABOUTPET' : r.v === 'desk' ? 'วงล้อ 12.12 พนักงาน | ALLABOUTPET' : r.v === 'spin' ? '12.12 Spin & Win | ALLABOUTPET' : r.v === 'cart' ? 'ตะกร้าของฉัน | ALLABOUTPET' : r.v === 'checkout' ? 'ชำระเงิน | ALLABOUTPET' : r.v === 'done' ? 'สั่งซื้อสำเร็จ | ALLABOUTPET' : r.v === 'profile' ? 'โปรไฟล์ของฉัน | ALLABOUTPET' : r.v === 'promos' ? 'โปรโมชั่น | ALLABOUTPET' : r.v === 'stores' ? 'สาขาของเรา | ALLABOUTPET' : r.v === 'events' ? 'กิจกรรมของเรา | ALLABOUTPET' : r.v === 'auth' ? (me() ? 'บัญชีของฉัน' : r.m === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก') + ' | ALLABOUTPET' : r.v === 'product' ? `${byId(r.id).th} | ALLABOUTPET` : r.v === 'shop' ? 'ร้านค้า | ALLABOUTPET' : 'ALLABOUTPET ร้านอาหารและของใช้สัตว์เลี้ยง';
     if (!first) $('#app').focus({ preventScroll: true });
     transit = false;
   });

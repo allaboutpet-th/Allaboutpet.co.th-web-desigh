@@ -39,7 +39,7 @@ export async function shopDoors(color, mid) {
   const win = side => `<div class="sd__win ${side}"><div class="sd__wgl">${PRODUCTS.slice(side === 'l' ? 0 : 3, side === 'l' ? 3 : 6).map(p => `<span class="sd__ped"><img src="${thumb(p.id)}" alt=""></span>`).join('')}<b class="sd__new disp">NEW · ใหม่</b></div></div>`;
   ov.innerHTML = `<div class="sd__scene">
       <div class="sd__wall"></div>${wide ? win('l') + win('r') : ''}
-      <div class="sd__sign"><img src="img/mark.svg" alt=""><div><b class="disp">ALLABOUTPET</b><span>PET FOOD · อาหารสัตว์อบช้า</span></div></div>
+      <div class="sd__sign"><img src="img/mark.svg" alt=""><div><b class="disp">ALLABOUTPET</b><span>PET SHOP · อาหารและของใช้สัตว์เลี้ยง</span></div></div>
       <div class="sd__awn"></div>
       <div class="sd__way">
         <div class="sd__in"><i class="sd__lamp" style="left:28%"></i><i class="sd__lamp" style="left:72%"></i>${shelves(per)}
