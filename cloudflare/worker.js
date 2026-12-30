@@ -255,6 +255,7 @@ export async function handle(request, env) {
       const copy = await snap(env, t);
       return copy ? out(copy) : out({ error: 'no copy yet' }, 404);
     }
+    if (route === 'GET /backup/status') return out(await backupStatus(env));
     if (route === 'GET /board') return out({ items: (await (await board(env)).prepare('select id, title, at from board order by sort, at desc').all()).results });
     if (route === 'GET /board/img') return await boardImg(env, url.searchParams.get('id') || '');
     if (route === 'POST /staff/board') { await staff(env, request, ip); return out(await boardWrite(env, await body(900000))); }
@@ -319,4 +320,47 @@ export async function handle(request, env) {
   }
 }
 
-export default { fetch: handle, scheduled: (event, env, ctx) => ctx.waitUntil(sync(env)) };
+/* ---------- daily copy of the whole database ----------
+   The Worker makes its own key, kept only in D1; the database holds just its sha-256 (supabase/bolt/backup.sql).
+   Each day: every table in one piece, kept 14 days. Once: the old system's archive, a few pages per run. */
+const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(x => x.toString(16).padStart(2, '0')).join('');
+async function backupKey(env) {
+  await env.DB.prepare('create table if not exists bk (day text not null, part text not null, n integer not null, body text not null, at integer not null, primary key (day, part, n))').run();
+  const made = [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('');
+  await env.DB.prepare("insert or ignore into bk (day, part, n, body, at) values ('key', 'key', 0, ?1, ?2)").bind(made, Date.now()).run();
+  return (await env.DB.prepare("select body from bk where day = 'key'").first()).body;
+}
+const pull = async (key, part, page) => {
+  const r = await fetch(SB + 'rpc/backup_export', { method: 'POST', headers: { apikey: KEY, 'x-backup-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_part: part, p_page: page }) });
+  return r.ok ? r.text() : null;
+};
+/* D1 rows have a size limit: long answers are stored in pieces, joined again in n order */
+const keep = (env, day, part, from, text) => env.DB.batch(Array.from({ length: Math.ceil(text.length / 4e5) }, (_, i) =>
+  env.DB.prepare('insert or replace into bk (day, part, n, body, at) values (?1, ?2, ?3, ?4, ?5)').bind(day, part, from + i, text.slice(i * 4e5, (i + 1) * 4e5), Date.now())));
+
+export async function backup(env) {
+  try {
+    const key = await backupKey(env), day = new Date(Date.now() + 7 * HOUR).toISOString().slice(0, 10);
+    if (!await env.DB.prepare("select 1 from bk where day = ?1 and part = 'main'").bind(day).first()) {
+      const text = await pull(key, 'main', 0);
+      if (!text?.startsWith('{')) return; // not set up yet, or the database is down: keep what we have
+      await keep(env, day, 'main', 0, text);
+      await env.DB.prepare("delete from bk where part = 'main' and day < ?1").bind(new Date(Date.now() + 7 * HOUR - 13 * 24 * HOUR).toISOString().slice(0, 10)).run();
+    }
+    const last = await env.DB.prepare("select max(n) n, max(body = 'end') done from bk where day = 'archive'").first();
+    if (last.done) return;
+    for (let page = last.n === null ? 0 : Math.floor(last.n / 100) + 1, i = 0; i < 8; page++, i++) {
+      const text = await pull(key, 'archive', page);
+      if (text === null) return;
+      if (!text.startsWith('[{')) return await keep(env, 'archive', 'end', page * 100, 'end');
+      await keep(env, 'archive', 'rows', page * 100, text);
+    }
+  } catch (e) { console.error('backup', e); }
+}
+async function backupStatus(env) {
+  const key = await backupKey(env);
+  const rows = (await env.DB.prepare("select day, part, count(*) pieces, sum(length(body)) size, max(at) at from bk where day != 'key' group by day, part order by day desc").all()).results;
+  return { fingerprint: await sha256(key), copies: rows };
+}
+
+export default { fetch: handle, scheduled: (event, env, ctx) => ctx.waitUntil(sync(env).then(() => backup(env))) };
