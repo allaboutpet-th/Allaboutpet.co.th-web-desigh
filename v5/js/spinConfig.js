@@ -4,8 +4,8 @@
    sb_publishable_) after running supabase/migrations/…_spin1212.sql, and every page and desk shares one database.
    NEVER put the secret key (sb_secret_…) or the service_role key here: this file is sent to every visitor. */
 export const SUPABASE = {
-  url: 'https://axyvtwvoyhalgrjgasvp.supabase.co',
-  key: 'sb_publishable_0FT1qMMcjS-iaMZG_JKUSA_V5cZCDZp',
+  url: 'https://raavloowfyaskgdtujki.supabase.co',
+  key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJhYXZsb293Znlhc2tnZHR1amtpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MDUxMzAsImV4cCI6MjExNDA4MTEzMH0.xBFooq3tdamEVjFa0p4C9ZWKvBTgQxMI6x7YvYuM0-0',
 };
 
 /* The Cloudflare copy used only while Supabase is over quota (cloudflare/README.md). Empty = no backup. */

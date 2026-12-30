@@ -1,9 +1,8 @@
 /* GET /api/pub?t=packs|banners|hero|events — the shop's public settings (the same rows any visitor may read with the
    publishable key), cached on Vercel's CDN for a minute so Supabase answers about once a minute per region, not once
    per page view. A manager who just saved reads Supabase directly (see v5/js/cdn.js), so they never see a stale copy. */
-import { SUPABASE_URL } from './_pay.js';
+import { SUPABASE_URL, ANON_KEY as KEY } from './_pay.js';
 
-const KEY = process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_0FT1qMMcjS-iaMZG_JKUSA_V5cZCDZp'; // public key, same as v5/js/spinConfig.js
 const Q = {
   packs: 'shop_pack?select=product_id,pack,color',
   banners: 'shop_banner?select=*&order=slot,sort,id',
