@@ -801,12 +801,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .pf__stats img{width:38px;height:38px;object-fit:contain}
 .pf__stats b{font-size:26px;font-weight:400;line-height:1}
 .pf__stats span{font:800 13.5px/1.2 var(--th)}
-.pf__fav{display:flex;align-items:center;gap:16px;padding:10px 14px 10px 10px;background:var(--c);transition:background-color .3s;animation:fadeRise .6s var(--ease) .9s both}
-.pf__fav img{width:110px;height:110px;object-fit:contain;flex:0 0 auto;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.25))}
-.pf__fav div{display:grid;flex:1;min-width:0}
-.pf__fav span{font-size:15px;letter-spacing:.1em}.pf__fav b{font:800 clamp(20px,2vw,28px)/1.2 var(--th);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf__fav small{font-size:14px;font-weight:700}
-.pf__shuf{flex:0 0 auto;width:52px;height:52px;border:var(--line);background:#000;color:#fff;display:grid;place-items:center;box-shadow:3px 3px 0 #fff,3px 3px 0 2px #000;transition:transform .15s var(--ease)}
-.pf__shuf svg{width:22px;height:22px}.pf__shuf:hover{transform:translate(-2px,-2px)}.pf__shuf:active{transform:translate(2px,2px)}
 .pf__two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
 .pf__pet,.pf__acc{padding:18px;display:grid;gap:10px;animation:fadeRise .6s var(--ease) 1s both}
 .pf__pet h2,.pf__acc h2{font-size:30px;font-weight:400;line-height:1}
@@ -835,9 +829,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   .pf__sum{display:grid;gap:10px}.pf__ach{min-height:46px;justify-self:start}
   .pf__stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pf__stats li{display:grid;justify-items:center;gap:2px;text-align:center;min-height:0;padding:8px 4px;border-left:var(--line);border-top:6px solid var(--c);box-shadow:3px 3px 0 #000}.pf__stats img{display:none}.pf__stats b{font-size:24px}.pf__stats span{font-size:12px}
   .pf__achl{grid-template-columns:1fr}
-  .pf__fav img{width:84px;height:84px}
 }
-@media (prefers-reduced-motion:reduce){.pf__k,.pf__hero,.pf__tag,.pf__sub,.pf__ach,.pf__achl li,.pf__stats li,.pf__fav,.pf__pet,.pf__acc{animation:none}}
+@media (prefers-reduced-motion:reduce){.pf__k,.pf__hero,.pf__tag,.pf__sub,.pf__ach,.pf__achl li,.pf__stats li,.pf__pet,.pf__acc{animation:none}}
 [hidden]{display:none!important}
 
 /* ---------- boxes: cart table, checkout, packing, order done ---------- */

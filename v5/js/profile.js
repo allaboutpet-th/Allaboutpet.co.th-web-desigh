@@ -15,13 +15,13 @@ const ACH = [['สมาชิกใหม่', 'สมัครสมาชิ�
 export function mountProfile(app) {
   const u = me();
   if (!u) {
-    app.innerHTML = `<section class="pfx"><div class="grid-bg" aria-hidden="true"></div><div class="pfx__in"><p class="pfx__k disp">MY PROFILE</p><h1 class="pfx__h">เข้าสู่ระบบเพื่อดูโปรไฟล์</h1><p class="pfx__p">ดูสถิติการสั่ง สูตรโปรด และตั้งรูปโปรไฟล์ของคุณ</p>
+    app.innerHTML = `<section class="pfx"><div class="grid-bg" aria-hidden="true"></div><div class="pfx__in"><p class="pfx__k disp">MY PROFILE</p><h1 class="pfx__h">เข้าสู่ระบบเพื่อดูโปรไฟล์</h1><p class="pfx__p">ดูสถิติการสั่ง และตั้งรูปโปรไฟล์ของคุณ</p>
       <div class="pfx__cta"><a class="auth__go" href="#login">เข้าสู่ระบบ →</a><a class="auth__ghost" href="#signup">สมัครสมาชิก</a></div></div></section>`;
     return { destroy() {} };
   }
-  const prof = load(u.id || u.phone), sd = seedOf(u.id || u.phone), favs = ['chicken', 'tuna', 'salmon', 'jerky', 'duck'].sort((a, b) => ((seedOf(a) + sd) % 7) - ((seedOf(b) + sd) % 7));
+  const prof = load(u.id || u.phone), sd = seedOf(u.id || u.phone);
   const stats = [['chicken', 6 + sd % 30, 'ถุงที่สั่ง'], ['jerky', 3 + sd % 18, 'ขนมที่ให้น้อง'], ['tuna', 1 + sd % 4, 'สาขาที่แวะ']];
-  let fav = 0, ava = localStorage.getItem(avaKey(u.id || u.phone)) || '';
+  let ava = localStorage.getItem(avaKey(u.id || u.phone)) || '';
   const petLine = () => prof.pet ? `${prof.type === 'cat' ? 'ทาสของ' : 'เจ้าของ'}น้อง${prof.pet} · ${prof.type === 'cat' ? 'น้องแมว' : 'น้องหมา'}` : '';
 
   const paw = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="27" rx="8" ry="7"/><circle cx="9" cy="17" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="24" cy="9" r="4"/><circle cx="31" cy="17" r="4"/></svg>`;
@@ -44,8 +44,6 @@ export function mountProfile(app) {
         <div class="pf__sum"><button type="button" class="pf__ach" id="pfAch" aria-expanded="false" aria-controls="pfAchList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M10 14h4v3h-4zM8 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><b class="disp">${ACH.length}</b> ความสำเร็จ<span class="pf__chev" aria-hidden="true">↓</span></button>
         <ul class="pf__stats" aria-label="สรุปการสั่งซื้อ">${stats.map(([id, n, l], i) => `<li style="--i:${i};--c:${byId(id).color}"><img src="${thumb(id)}" alt=""><b class="disp">${n}</b><span>${l}</span></li>`).join('')}</ul></div>
         <ul class="pf__achl" id="pfAchList" hidden>${ACH.map(([t, d], i) => `<li style="--c:${ACOL[i]}"><i class="disp">${String(i + 1).padStart(2, '0')}</i><b>${t}</b><span>${d}</span></li>`).join('')}</ul>
-        <div class="pf__card pf__fav" id="pfFav" style="--c:${byId(favs[0]).color}"><img id="pfFavImg" src="${thumb(favs[0])}" alt=""><div><span class="disp">สูตรโปรด</span><b id="pfFavN">${esc(byId(favs[0]).th)}</b><small id="pfFavC">สั่งไปแล้ว ${4 + sd % 20} ครั้ง</small></div>
-          <button type="button" class="pf__shuf" id="pfShuf" aria-label="ดูสูตรโปรดอันถัดไป"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
         <div class="pf__two">
           <form class="pf__card pf__pet" id="pfPet"><h2 class="disp">ข้อมูลน้อง</h2>
             <label for="pfPetN">ชื่อน้อง</label><input id="pfPetN" maxlength="24" autocomplete="off" placeholder="เช่น โมจิ" value="${esc(prof.pet || '')}">
@@ -79,9 +77,6 @@ export function mountProfile(app) {
     const im = document.createElement('img'); im.className = 'pf__ava'; im.alt = 'รูปโปรไฟล์'; im.src = url; hero.prepend(im); toast('เปลี่ยนรูปโปรไฟล์แล้ว');
   };
   $('#pfAch').onclick = () => { const l = $('#pfAchList'), o = l.hidden; l.hidden = !o; $('#pfAch').setAttribute('aria-expanded', o); };
-  $('#pfShuf').onclick = () => { fav = (fav + 1) % favs.length; const p = byId(favs[fav]), im = $('#pfFavImg');
-    if (!RM) im.animate([{ transform: 'scale(1) rotate(0)' }, { transform: 'scale(.6) rotate(-20deg)', opacity: 0 }, { transform: 'scale(1) rotate(0)', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-    setTimeout(() => { im.src = thumb(p.id); $('#pfFavN').textContent = p.th; $('#pfFav').style.setProperty('--c', p.color); $('#pfFavC').textContent = `สั่งไปแล้ว ${2 + (sd + fav * 7) % 20} ครั้ง`; }, RM ? 0 : 140); };
   let type = prof.type || 'dog';
   app.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { type = b.dataset.ty; app.querySelectorAll('[data-ty]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('#pfPet').onsubmit = e => { e.preventDefault(); prof.pet = $('#pfPetN').value.trim(); prof.type = type; localStorage.setItem(profKey(u.id || u.phone), JSON.stringify(prof)); $('#pfSub').textContent = petLine(); $('#pfSub').hidden = !prof.pet; toast('บันทึกข้อมูลน้องแล้ว'); };
