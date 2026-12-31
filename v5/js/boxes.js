@@ -123,14 +123,16 @@ function stage(view, world) {
 const mixc = (h, t, k) => { const a = parseInt(h.slice(1), 16), b = parseInt(t.slice(1), 16), c = s => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k); return `rgb(${c(16)},${c(8)},${c(0)})`; };
 function cub(x, y, z, w, d, h, col, o = {}) { // (x,y) = back-left corner, z = base; camera looks from +y
   const f = (cls, W, H, tr, bg) => `<i class="wh ${o.cls || ''} ${cls}" style="width:${W}px;height:${H}px;transform:${tr};background:${bg}"></i>`;
-  let s = o.noTop ? '' : f('t', w, d, `translate3d(${x}px,${y}px,${z + h}px)`, (o.top || '') + mixc(col, '#ffffff', .22));
-  s += f('', w, h, `translate3d(${x}px,${y + d}px,${z + h}px) rotateX(-90deg)`, (o.front || '') + col);
+  const LT = 'linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 9px),', FR = 'linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,0) 6px,rgba(0,0,0,0) 55%,rgba(0,0,0,.24)),';
+  let s = o.noTop ? '' : f('t', w, d, `translate3d(${x}px,${y}px,${z + h}px)`, 'linear-gradient(rgba(0,0,0,.12),rgba(255,255,255,.08) 60%,rgba(255,255,255,.35) calc(100% - 2px),rgba(0,0,0,.1) calc(100% - 2px)),' + (o.top || '') + mixc(col, '#ffffff', .22));
+  s += f('', w, h, `translate3d(${x}px,${y + d}px,${z + h}px) rotateX(-90deg)`, FR + (o.front || '') + col);
   if (o.sides !== false) { const sd = mixc(col, '#000000', .3);
-    s += f('', d, h, `translate3d(${x}px,${y}px,${z + h}px) rotateZ(90deg) rotateX(-90deg)`, sd) + f('', d, h, `translate3d(${x + w}px,${y}px,${z + h}px) rotateZ(90deg) rotateX(-90deg)`, sd); }
+    s += f('', d, h, `translate3d(${x}px,${y}px,${z + h}px) rotateZ(90deg) rotateX(-90deg)`, LT + sd) + f('', d, h, `translate3d(${x + w}px,${y}px,${z + h}px) rotateZ(90deg) rotateX(-90deg)`, LT + sd); }
   return s;
 }
 /* big flat surfaces are canvases at a fixed low resolution: the browser keeps their pixels as-is instead of
    rasterising huge 3D layers at screen density, which ran phones out of graphics memory (faces vanished mid-slide) */
+const csh = (x, y, z, w, d, k = .45) => `<i class="wh whsh" style="width:${w + 40}px;height:${d + 40}px;transform:translate3d(${x - 20}px,${y - 14}px,${z + .6}px);background:radial-gradient(closest-side,rgba(30,15,0,${k}),rgba(30,15,0,${k * .5}) 60%,transparent)"></i>`;
 const cv = (kind, W, H, R, tr, cls = '') => `<canvas class="wh cv ${cls}" data-cv="${kind}" data-r="${R}" width="${Math.max(2, Math.round(W * R))}" height="${Math.max(2, Math.round(H * R))}" style="width:${W}px;height:${H}px;transform:${tr}"></canvas>`;
 const PAINT = {
   wall(c, W, H, x0) { c.fillStyle = '#D99E33'; c.fillRect(0, 0, W, H); c.fillStyle = '#E9AE3E'; for (let x = 14; x < W; x += 28) c.fillRect(x, 0, 14, H);
@@ -170,17 +172,21 @@ function cashier(x0, FZ, XS) {
   let s = cv('shop', W, 1290, .32, `translate3d(${x0}px,${WY}px,${FZ + 1290}px) rotateX(-90deg)`)
     + `<div class="wh whsign" style="transform:translate3d(-260px,${WY + 4}px,${FZ + 830}px) rotateX(-90deg)"><b class="disp">CASHIER</b><span>จ่ายเงินที่นี่ · PAY HERE</span></div>`;
   [[150, 0], [380, 7]].forEach(([z, o]) => {
-    s += cub(x0 + 30, WY, z - 22, W - 60, 56, 22, '#C98B4E', { sides: false });
+    s += `<i class="wh whsh whsh--wall" style="width:${W - 40}px;height:90px;transform:translate3d(${x0 + 20}px,${WY + 1}px,${z - 22}px) rotateX(-90deg)"></i>`;
+    s += cub(x0 + 30, WY, z - 26, W - 60, 60, 26, '#C98B4E', { sides: false, front: 'linear-gradient(transparent 70%,rgba(60,30,5,.35)),' });
     for (let k = 0, x = x0 + 60; x < XS - 120; k++, x += 112) { const p = L[(k + o) % L.length]; if (!p) break;
-      s += `<img class="wh whp" src="${thumb(p.id)}" alt="" style="transform:translate3d(${x}px,${WY + 26}px,${z + 123}px) rotateX(-90deg)">`; } });
+      // leaning 10° back: the top rests near the wall, the base sits 40 px out on the plank
+      s += `<img class="wh whp" src="${thumb(p.id)}" alt="" style="transform:translate3d(${x}px,${WY + 19}px,${z + 121}px) rotateX(-80deg)">`; } });
   return s;
 }
 /* till + card reader stand on the counter (the small counter sign went: from the front the basket hides it, and the wall sign says it), so they live in the boxes' world (the counter would hide them otherwise) */
 function till() {
-  return cub(70, -400, 0, 150, 110, 56, '#2E2A26', { front: 'linear-gradient(transparent 58%,#000 58% 62%,transparent 62%),' })
-    + cub(96, -392, 56, 100, 18, 70, '#3A3530', { front: 'linear-gradient(#9FE07C,#9FE07C) 50% 40%/76% 46% no-repeat,' })
-    + cub(184, -372, 56, 30, 30, 26, '#F4ECDD')
-    + cub(-210, -330, 0, 52, 72, 22, '#3A3530', { front: 'linear-gradient(#F1CD7E,#F1CD7E) 50% 50%/70% 40% no-repeat,' });
+  const keys = 'repeating-linear-gradient(90deg,transparent 0 6px,rgba(0,0,0,.35) 6px 8px) 18px 38px/96px 54px no-repeat,repeating-linear-gradient(transparent 0 11px,rgba(0,0,0,.35) 11px 13px) 18px 38px/96px 54px no-repeat,linear-gradient(#5A544C,#5A544C) 18px 38px/96px 54px no-repeat,';
+  return csh(70, -400, 0, 150, 110) + csh(-210, -330, 0, 52, 72, .35)
+    + cub(70, -400, 0, 150, 110, 56, '#2E2A26', { cls: 'tl', top: keys, front: 'linear-gradient(transparent 58%,rgba(0,0,0,.6) 58% 61%,rgba(255,255,255,.12) 61% 63%,transparent 63%),linear-gradient(#8A8178,#8A8178) 82% 30%/10% 8% no-repeat,' })
+    + cub(96, -392, 56, 100, 18, 70, '#3A3530', { cls: 'tl', front: 'linear-gradient(155deg,rgba(255,255,255,.45),rgba(255,255,255,0) 40%) 50% 40%/76% 46% no-repeat,radial-gradient(ellipse at 50% 40%,#BDF0A0,#7FC95C) 50% 40%/76% 46% no-repeat,linear-gradient(#1C1916,#1C1916) 50% 40%/84% 58% no-repeat,' })
+    + cub(184, -372, 56, 30, 30, 26, '#F4ECDD', { cls: 'tl' })
+    + cub(-210, -330, 0, 52, 72, 22, '#3A3530', { cls: 'tl', top: 'linear-gradient(#1C1916,#1C1916) 50% 22%/70% 30% no-repeat,repeating-linear-gradient(90deg,transparent 0 9px,rgba(255,255,255,.18) 9px 11px) 50% 78%/70% 30% no-repeat,', front: 'linear-gradient(#F1CD7E,#F1CD7E) 50% 50%/70% 40% no-repeat,' });
 }
 const ZS = 250; // zone seam: left = cashier (wood counter, cream shop wall), right = back room with the shelf of paid boxes (packing mat, warehouse wall)
 function warehouse(x0, x1) {
