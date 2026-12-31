@@ -191,14 +191,14 @@ export function memberPanel(root) {
   const status = $('[role=status]'), list = $('[data-list]');
   const access = staffSession;
   const labels = {all:'สมาชิกจริงทั้งหมด',line:'LINE',google:'Google',form:'กรอกแบบฟอร์ม',other:'อื่น ๆ',test:'สมาชิกทดลอง'};
-  const colors = ['#ffdbe5','#b8f4c9','#c4e1ff','#e3d0ff','#eee','#ffe7a3'];
+  const colors = {all:'#ffdbe5',line:'#b8f4c9',google:'#c4e1ff',form:'#e3d0ff',test:'#ffe7a3'};
   let filter = 'all', data, controller, retry;
   function render() {
     const counts = $('[data-counts]');
     counts.replaceChildren();
-    Object.keys(labels).forEach((key,i) => {
+    ['all','line','google','form','test'].forEach((key) => {
       const btn = document.createElement('button');
-      btn.style.background = colors[i];
+      btn.style.background = colors[key];
       btn.style.color = 'black';
       btn.disabled = !data;
       btn.setAttribute('aria-pressed',String(filter === key));
