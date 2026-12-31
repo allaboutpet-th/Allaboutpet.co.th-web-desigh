@@ -6,7 +6,7 @@ import { FALLBACK } from './spinConfig.js';
 import { backupApi, backupOrder } from './backup.js';
 import { byId, baht, SHIP_FREE, SHIP, brandOf, brandById, PRODUCTS } from './data.js';
 import { thumb } from './gl.js';
-import { RM, fast, onSkip, clamp, easeIO, esc, toast, cartItems, lineP, subtotal, cartCount, setQty, removeLine, clearCart, addToCart, onCart } from './main.js';
+import { RM, fast, onSkip, clamp, easeIO, esc, toast, cartItems, lineP, subtotal, cartCount, setQty, removeLine, clearCart, addToCart, onCart, lenis } from './main.js';
 import { me, fmtPhone, normPhone } from './auth.js';
 import { STORES } from './stores.js';
 import { applyCode } from './codes.js';
@@ -232,6 +232,25 @@ export function mountCart(app) {
     <aside class="bxp bxl on" id="bxList" aria-label="สินค้าในตะกร้า" aria-live="polite"></aside>
     <div class="bxok" id="bxOk" role="alertdialog" aria-modal="true" aria-labelledby="bxOkH" hidden></div>
   </section>`;
+  const pop = document.createElement('div'); pop.className = 'cop'; pop.hidden = true;
+  pop.innerHTML = `<div class="cop__bg" data-x></div><div class="cop__win" role="dialog" aria-modal="true" aria-labelledby="copH" data-lenis-prevent>
+    <header class="cop__hd"><div><p class="co__k disp">CHECKOUT</p><h2 id="copH">ชำระเงิน</h2></div><button type="button" class="cop__x" data-x aria-label="ปิดหน้าต่างชำระเงิน">✕</button></header><div class="cop__body"></div></div>`;
+  document.body.appendChild(pop);
+  let co = null, popFrom = null;
+  function payOpen(from) {
+    if (!cartCount() || co) return; popFrom = from; pop.hidden = false; document.documentElement.classList.add('cop-on'); lenis?.stop();
+    co = mountCheckout(pop.querySelector('.cop__body'), { inPop: true }); sfx('open');
+    pop.querySelector('.cop__win').scrollTop = 0; requestAnimationFrame(() => pop.classList.add('on')); pop.querySelector('.cop__x').focus({ preventScroll: true });
+  }
+  function payClose(placed) {
+    if (!co) return; const c = co; co = null; pop.classList.remove('on'); document.documentElement.classList.remove('cop-on'); lenis?.start();
+    const end = () => { if (co) return; c.destroy(); pop.querySelector('.cop__body').innerHTML = ''; pop.hidden = true; };
+    if (placed || RM) end(); else setTimeout(end, 260);
+    if (!placed) popFrom?.focus?.({ preventScroll: true });
+  }
+  pop.addEventListener('click', e => { if (e.target.closest('[data-x],[data-cart]')) { e.preventDefault(); payClose(); } });
+  pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); payClose(); } });
+  app.addEventListener('click', e => { const b = e.target.closest('[data-pay]'); if (b) payOpen(b); });
   const $ = s => app.querySelector(s), view = $('#bxView'), world = $('#bxWorld'), panel = $('#bxPanel'), list = $('#bxList'), st = stage(view, [$('#bxWhW'), world]);
   const GAP = 420; let boxes = [], focus = -1, scroll = 0, sTarget = 0, raf = 0, last = performance.now();
 
@@ -258,7 +277,7 @@ export function mountCart(app) {
     drop(cb); drawList();
     const n0 = boxes.length - 1; $('#bxNav').hidden = n0 < 1;
     const n = cartCount();
-    $('#bxBar').innerHTML = n ? `<span class="bxt__sum"><b>ตะกร้า ${n} ชิ้น</b> ${baht(subtotal())}</span><a class="bxt__go" href="#checkout">ชำระเงิน →</a>` : `<span class="bxt__sum"><b>ตะกร้ายังว่าง</b></span><a class="bxt__go" href="#shop">ไปร้านค้า →</a>`;
+    $('#bxBar').innerHTML = n ? `<span class="bxt__sum"><b>ตะกร้า ${n} ชิ้น</b> ${baht(subtotal())}</span><button type="button" class="bxt__go" data-pay>ชำระเงิน →</button>` : `<span class="bxt__sum"><b>ตะกร้ายังว่าง</b></span><a class="bxt__go" href="#shop">ไปร้านค้า →</a>`;
   }
   // the widest box on the table sets the zoom: about two-thirds of a phone, a third of a big screen, never taller than the view allows
   const bigW = () => Math.max(220, ...boxes.map(b => b.g.w));
@@ -386,7 +405,7 @@ export function mountCart(app) {
         <ul class="bxp__ul">${it.map((i, k) => line(i, k)).join('')}</ul>
         <div class="bxp__ship">${left ? `อีก <b>${baht(left)}</b> ส่งฟรี` : '<b>ได้ส่งฟรีแล้ว</b>'}<div class="meter"><i style="width:${clamp(t.sub / SHIP_FREE) * 100}%"></i></div></div>
         <dl class="bxp__tot"><dt>ยอดสินค้า</dt><dd>${baht(t.sub)}</dd><dt>ค่าส่ง</dt><dd>${t.ship ? baht(t.ship) : 'ฟรี'}</dd><dt class="big">รวม</dt><dd class="big">${baht(t.total)}</dd></dl>
-        <p class="bxp__note">ใส่โค้ดส่วนลดได้ในหน้าชำระเงิน</p>`
+        <button type="button" class="auth__go" data-pay>ชำระเงิน ${baht(t.total)} →</button><p class="bxp__note">ใส่โค้ดส่วนลดได้ตอนชำระเงิน</p>`
       : `<h2 class="bxp__h">ยังไม่มีอะไรในตะกร้า</h2><p>เลือกสูตรที่น้องชอบ แล้วกด "ใส่ตะกร้า" ของจะมาอยู่ในตะกร้านี้</p><a class="auth__go" href="#shop">ไปร้านค้า →</a>`;
   }
   function drawPanel() {
@@ -428,7 +447,7 @@ export function mountCart(app) {
   view.addEventListener('wheel', e => { if (focus >= 0 || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); kick(); sTarget = clamp(sTarget + e.deltaX * 1.2, 0, maxS()); clearTimeout(view._w); view._w = setTimeout(() => { sTarget = clamp(Math.round(sTarget / GAP) * GAP, 0, maxS()); kick(); }, 160); }, { passive: false });
   $('#bxNav').addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (b) { sTarget = clamp(Math.round(sTarget / GAP + +b.dataset.mv) * GAP, 0, maxS()); stepIf(); kick(); } });
   $('#bxBack').onclick = close;
-  const onKey = e => { if (e.key === 'Escape') { if (!okEl.hidden) { hideOk(); return; } close(); } if (focus < 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) sTarget = clamp(Math.round(sTarget / GAP + (e.key === 'ArrowRight' ? 1 : -1)) * GAP, 0, maxS()), stepIf(), kick(); };
+  const onKey = e => { if (co) return; if (e.key === 'Escape') { if (!okEl.hidden) { hideOk(); return; } close(); } if (focus < 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) sTarget = clamp(Math.round(sTarget / GAP + (e.key === 'ArrowRight' ? 1 : -1)) * GAP, 0, maxS()), stepIf(), kick(); };
   addEventListener('keydown', onKey);
   const onRs = () => { pose(); kick(); }; addEventListener('resize', onRs);
 
@@ -437,22 +456,24 @@ export function mountCart(app) {
   refreshCloudOrders().then(ch => { if (ch && app.isConnected && focus >= 0 && boxes[focus]?.kind === 'order') { const n = orders().find(x => x.no === boxes[focus].o.no); if (n) { boxes[focus].o = n; drawPanel(); } } });
   return {
     v: 'cart',
+    // an order placed in the popup goes straight to its order page (the pack scene already covers the screen)
+    noWipe: r => !!co?.noWipe?.(r),
     // leaving for anything but checkout: just close the box (no tape)
     leave(r) { if (r.v === 'checkout' || RM || boxes[0].g.state === 'closed' || boxes[0].g.el.classList.contains('bx--bk')) return; const g = boxes[0].g; g.flaps('closed', 'short'); setTimeout(() => g.flaps('closed', 'long'), 140); return new Promise(res => setTimeout(res, 520)); },
-    destroy() { cancelAnimationFrame(raf); clearInterval(tick); off(); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey); removeEventListener('resize', onRs); }
+    destroy() { payClose(true); pop.remove(); cancelAnimationFrame(raf); clearInterval(tick); off(); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey); removeEventListener('resize', onRs); }
   };
 }
 
 /* ================= CHECKOUT ================= */
-export function mountCheckout(app) {
+export function mountCheckout(app, { inPop = false } = {}) {
   const it = cartItems();
   if (!it.length) {
     app.innerHTML = `<section class="co co--empty"><div class="grid-bg" aria-hidden="true"></div><div class="co__card co__emptycard"><p class="co__k disp">CHECKOUT</p><h1 class="co__h">ตะกร้ายังว่าง</h1><p>ใส่สินค้าลงตะกร้าก่อน แล้วค่อยกลับมาชำระเงิน</p><a class="auth__go" href="#shop">ไปร้านค้า →</a><a class="auth__ghost" href="#cart">ดูกล่องของฉัน</a></div></section>`;
     return { v: 'checkout', destroy() {} };
   }
   const u = me(), book = addrs(), d0 = defAddr(); let how = 'home', pay = cloud ? 'line' : 'pp', code = '', store = STORES[0].id, paying = false, lab = d0?.label || LABELS[0];
-  app.innerHTML = `<section class="co"><div class="grid-bg" aria-hidden="true"></div>
-    <div class="co__top"><p class="co__k disp">CHECKOUT</p><h1 class="co__h">ชำระเงิน</h1>
+  app.innerHTML = `<section class="co${inPop ? ' co--pop' : ''}">${inPop ? '' : '<div class="grid-bg" aria-hidden="true"></div>'}
+    <div class="co__top"${inPop ? ' hidden' : ''}><p class="co__k disp">CHECKOUT</p><h1 class="co__h">ชำระเงิน</h1>
       <ol class="co__steps" aria-label="ขั้นตอน"><li class="done"><a href="#cart">ตะกร้า</a></li><li class="cur" aria-current="step">ที่อยู่และการชำระเงิน</li><li>เสร็จ</li></ol></div>
     <div class="co__grid">
       <form class="co__form" id="coForm" novalidate>
@@ -479,7 +500,7 @@ export function mountCheckout(app) {
       </form>
       <aside class="co__sum" aria-label="สรุปคำสั่งซื้อ">
         <div class="co__card"><div class="co__boxv" id="coBoxV" aria-hidden="true"><div class="co__boxw" id="coBoxW"></div></div>
-          <h2 class="co__sh">ในตะกร้า <span>${cartCount()} ชิ้น</span> <a href="#cart">แก้ไข</a></h2>
+          <h2 class="co__sh">ในตะกร้า <span>${cartCount()} ชิ้น</span> <a href="#cart"${inPop ? ' data-cart' : ''}>แก้ไข</a></h2>
           <ul class="co__lines">${it.map(i => { const p = byId(i.id); return `<li><img src="${thumb(p.id)}" alt=""><span><b>${esc(p.th)}</b>${p.sizes[i.s][0]} × ${i.q}</span><b>${baht(lineP(i))}</b></li>`; }).join('')}</ul>
           ${cloud ? '<p class="co__cmsg">โค้ดส่วนลดยังใช้กับการชำระผ่าน LINE ไม่ได้</p>' : ''}<div class="co__code" ${cloud ? 'hidden' : ''}><label for="cCode">โค้ดส่วนลด</label><div><input id="cCode" placeholder="เช่น AAP2X15" autocomplete="off"><button type="button" id="cApply">ใช้โค้ด</button></div><p class="co__cmsg" id="cMsg" role="status"></p></div>
           <dl class="bxp__tot" id="coTot"></dl>
