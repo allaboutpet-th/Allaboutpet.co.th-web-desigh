@@ -1,6 +1,6 @@
 import { byId, PRODUCTS, baht, bitURL, PET, KIND, brandOf, FOOD } from './data.js';
 import { thumb } from './gl.js';
-import { addToCart, esc, TOUCH, clamp } from './main.js';
+import { addToCart, esc, TOUCH, clamp, CART, payNext } from './main.js';
 import { card, bindAdd } from './shop.js';
 
 export function mountProduct(app, id) {
@@ -75,7 +75,7 @@ ${calc ? '' : feedBox}
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { size = +b.dataset.s; app.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', x === b)); upd(); });
   $('#minus').onclick = () => { qty = Math.max(1, qty - 1); upd(); }; $('#plus').onclick = () => { qty = Math.min(20, qty + 1); upd(); };
   $('#add').onclick = e => addToCart(id, size, qty, e.currentTarget);
-  $('#buyNow').onclick = () => { if (p.hidden) return; addToCart(id, size, qty); location.hash = 'checkout'; }; if ($('#add2')) $('#add2').onclick = e => addToCart(id, size, 1, e.currentTarget);
+  $('#buyNow').onclick = () => { if (p.hidden) return; addToCart(id, size, qty); payNext(); location.hash = CART; }; if ($('#add2')) $('#add2').onclick = e => addToCart(id, size, 1, e.currentTarget);
   /* taken off sale in the back office: the page still opens (old links, order history) but cannot be bought */
   if (p.hidden) { $('#add').disabled = $('#buyNow').disabled = true; if ($('#add2')) $('#add2').disabled = true; $('.buy .note').textContent = 'สินค้านี้ปิดการขายชั่วคราว ดูสินค้าอื่นได้ในร้านค้า'; }
   if (calc) { $('#fcKg').oninput = e => { e.target.dataset.w = e.target.value; feedCalc(); };

@@ -6,7 +6,7 @@ import { FALLBACK } from './spinConfig.js';
 import { backupApi, backupOrder } from './backup.js';
 import { byId, baht, SHIP_FREE, SHIP, brandOf, brandById, PRODUCTS } from './data.js';
 import { thumb } from './gl.js';
-import { RM, fast, onSkip, clamp, easeIO, esc, toast, cartItems, lineP, subtotal, cartCount, setQty, removeLine, clearCart, addToCart, onCart, lenis } from './main.js';
+import { RM, fast, onSkip, clamp, easeIO, esc, toast, cartItems, lineP, subtotal, cartCount, setQty, removeLine, clearCart, addToCart, onCart, lenis, CART } from './main.js';
 import { me, fmtPhone, normPhone } from './auth.js';
 import { STORES } from './stores.js';
 import { applyCode } from './codes.js';
@@ -239,7 +239,7 @@ export function mountCart(app) {
   let co = null, popFrom = null;
   function payOpen(from) {
     if (!cartCount() || co) return; popFrom = from; pop.hidden = false; document.documentElement.classList.add('cop-on'); lenis?.stop();
-    co = mountCheckout(pop.querySelector('.cop__body'), { inPop: true }); sfx('open');
+    co = mountCheckout(pop.querySelector('.cop__body')); sfx('open');
     pop.querySelector('.cop__win').scrollTop = 0; requestAnimationFrame(() => pop.classList.add('on')); pop.querySelector('.cop__x').focus({ preventScroll: true });
   }
   function payClose(placed) {
@@ -277,7 +277,7 @@ export function mountCart(app) {
     drop(cb); drawList();
     const n0 = boxes.length - 1; $('#bxNav').hidden = n0 < 1;
     const n = cartCount();
-    $('#bxBar').innerHTML = n ? `<span class="bxt__sum"><b>ตะกร้า ${n} ชิ้น</b> ${baht(subtotal())}</span><button type="button" class="bxt__go" data-pay>ชำระเงิน →</button>` : `<span class="bxt__sum"><b>ตะกร้ายังว่าง</b></span><a class="bxt__go" href="#shop">ไปร้านค้า →</a>`;
+    $('#bxBar').innerHTML = n ? `<button type="button" class="bxt__go" data-pay>ชำระเงิน →</button>` : `<a class="bxt__go" href="#shop">ไปร้านค้า →</a>`;
   }
   // the widest box on the table sets the zoom: about two-thirds of a phone, a third of a big screen, never taller than the view allows
   const bigW = () => Math.max(220, ...boxes.map(b => b.g.w));
@@ -452,6 +452,7 @@ export function mountCart(app) {
   const onRs = () => { pose(); kick(); }; addEventListener('resize', onRs);
 
   build(); setQ(qLv); pose(); st.snap(); raf = requestAnimationFrame(loop);
+  { let want = false; try { want = sessionStorage.getItem('aap-pay') === '1'; sessionStorage.removeItem('aap-pay'); } catch {} if (want && cartCount()) setTimeout(() => payOpen(app.querySelector('.bxt__go')), RM ? 0 : 450); }
   // LINE orders: pick up payments made since last time (the open panel redraws with the new status)
   refreshCloudOrders().then(ch => { if (ch && app.isConnected && focus >= 0 && boxes[focus]?.kind === 'order') { const n = orders().find(x => x.no === boxes[focus].o.no); if (n) { boxes[focus].o = n; drawPanel(); } } });
   return {
@@ -459,22 +460,17 @@ export function mountCart(app) {
     // an order placed in the popup goes straight to its order page (the pack scene already covers the screen)
     noWipe: r => !!co?.noWipe?.(r),
     // leaving for anything but checkout: just close the box (no tape)
-    leave(r) { if (r.v === 'checkout' || RM || boxes[0].g.state === 'closed' || boxes[0].g.el.classList.contains('bx--bk')) return; const g = boxes[0].g; g.flaps('closed', 'short'); setTimeout(() => g.flaps('closed', 'long'), 140); return new Promise(res => setTimeout(res, 520)); },
+    leave(r) { if (RM || boxes[0].g.state === 'closed' || boxes[0].g.el.classList.contains('bx--bk')) return; const g = boxes[0].g; g.flaps('closed', 'short'); setTimeout(() => g.flaps('closed', 'long'), 140); return new Promise(res => setTimeout(res, 520)); },
     destroy() { payClose(true); pop.remove(); cancelAnimationFrame(raf); clearInterval(tick); off(); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey); removeEventListener('resize', onRs); }
   };
 }
 
 /* ================= CHECKOUT ================= */
-export function mountCheckout(app, { inPop = false } = {}) {
+/* checkout: the payment popup on the cart page (#cart+checkout); there is no separate checkout page any more */
+function mountCheckout(app) {
   const it = cartItems();
-  if (!it.length) {
-    app.innerHTML = `<section class="co co--empty"><div class="grid-bg" aria-hidden="true"></div><div class="co__card co__emptycard"><p class="co__k disp">CHECKOUT</p><h1 class="co__h">ตะกร้ายังว่าง</h1><p>ใส่สินค้าลงตะกร้าก่อน แล้วค่อยกลับมาชำระเงิน</p><a class="auth__go" href="#shop">ไปร้านค้า →</a><a class="auth__ghost" href="#cart">ดูกล่องของฉัน</a></div></section>`;
-    return { v: 'checkout', destroy() {} };
-  }
   const u = me(), book = addrs(), d0 = defAddr(); let how = 'home', pay = cloud ? 'line' : 'pp', code = '', store = STORES[0].id, paying = false, lab = d0?.label || LABELS[0];
-  app.innerHTML = `<section class="co${inPop ? ' co--pop' : ''}">${inPop ? '' : '<div class="grid-bg" aria-hidden="true"></div>'}
-    <div class="co__top"${inPop ? ' hidden' : ''}><p class="co__k disp">CHECKOUT</p><h1 class="co__h">ชำระเงิน</h1>
-      <ol class="co__steps" aria-label="ขั้นตอน"><li class="done"><a href="#cart">ตะกร้า</a></li><li class="cur" aria-current="step">ที่อยู่และการชำระเงิน</li><li>เสร็จ</li></ol></div>
+  app.innerHTML = `<section class="co co--pop">
     <div class="co__grid">
       <form class="co__form" id="coForm" novalidate>
         <div class="auth__sum" id="coSum" tabindex="-1" role="alert" hidden></div>
@@ -500,7 +496,7 @@ export function mountCheckout(app, { inPop = false } = {}) {
       </form>
       <aside class="co__sum" aria-label="สรุปคำสั่งซื้อ">
         <div class="co__card"><div class="co__boxv" id="coBoxV" aria-hidden="true"><div class="co__boxw" id="coBoxW"></div></div>
-          <h2 class="co__sh">ในตะกร้า <span>${cartCount()} ชิ้น</span> <a href="#cart"${inPop ? ' data-cart' : ''}>แก้ไข</a></h2>
+          <h2 class="co__sh">ในตะกร้า <span>${cartCount()} ชิ้น</span> <a href="#${CART}" data-cart>แก้ไข</a></h2>
           <ul class="co__lines">${it.map(i => { const p = byId(i.id); return `<li><img src="${thumb(p.id)}" alt=""><span><b>${esc(p.th)}</b>${p.sizes[i.s][0]} × ${i.q}</span><b>${baht(lineP(i))}</b></li>`; }).join('')}</ul>
           ${cloud ? '<p class="co__cmsg">โค้ดส่วนลดยังใช้กับการชำระผ่าน LINE ไม่ได้</p>' : ''}<div class="co__code" ${cloud ? 'hidden' : ''}><label for="cCode">โค้ดส่วนลด</label><div><input id="cCode" placeholder="เช่น AAP2X15" autocomplete="off"><button type="button" id="cApply">ใช้โค้ด</button></div><p class="co__cmsg" id="cMsg" role="status"></p></div>
           <dl class="bxp__tot" id="coTot"></dl>
@@ -625,7 +621,7 @@ function pack(o, btn) {
 /* ================= ORDER DONE ================= */
 export function mountDone(app, no) {
   const o = orders().find(x => x.no === no);
-  if (!o) { app.innerHTML = `<section class="co co--empty"><div class="grid-bg" aria-hidden="true"></div><div class="co__card co__emptycard"><h1 class="co__h">ไม่พบออเดอร์นี้</h1><p>ออเดอร์ถูกเก็บไว้ในเบราว์เซอร์ที่ใช้สั่งเท่านั้น</p><a class="auth__go" href="#cart">ดูกล่องของฉัน</a></div></section>`; return { v: 'done', destroy() {} }; }
+  if (!o) { app.innerHTML = `<section class="co co--empty"><div class="grid-bg" aria-hidden="true"></div><div class="co__card co__emptycard"><h1 class="co__h">ไม่พบออเดอร์นี้</h1><p>ออเดอร์ถูกเก็บไว้ในเบราว์เซอร์ที่ใช้สั่งเท่านั้น</p><a class="auth__go" href="#${CART}">ดูกล่องของฉัน</a></div></section>`; return { v: 'done', destroy() {} }; }
   if (o.cloud) return mountCloudDone(app, o);
   const s = STORES.find(x => x.id === o.store), eta = new Date(o.at + 2 * 864e5).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'short' });
   app.innerHTML = `<section class="dn"><div class="grid-bg" aria-hidden="true"></div>
@@ -633,7 +629,7 @@ export function mountDone(app, no) {
       <ol class="dn__tl"><li class="on">สั่งซื้อแล้ว</li><li class="on">แพ็กลงกล่อง</li><li>${o.how === 'pick' ? 'พร้อมรับที่ร้าน' : 'กำลังส่ง'}</li><li>${o.how === 'pick' ? 'รับของแล้ว' : 'ถึงบ้าน'}</li></ol>
       <div class="co__card dn__card"><p><b>${o.how === 'pick' ? 'รับที่' : 'ส่งถึง'}</b> ${esc(o.name)} · ${esc(fmtPhone(o.phone))}</p><p>${esc(o.how === 'pick' ? (s?.th || 'สาขา') + ' · พร้อมรับภายใน 2 ชม.' : o.addr + ' ' + o.zip)}</p>${o.how === 'home' ? (trackOf(o) ? `<p><b>${CARRIERS[trackOf(o).c].th}</b> เลขพัสดุ ${trackOf(o).no}</p>` : `<p><b>ถึงประมาณ</b> ${eta}</p>`) : ''}
         <p><b>${units(o.items)} ชิ้น</b> · รวม ${baht(o.total)}${o.disc ? ` (ประหยัด ${baht(o.disc)})` : ''}</p></div>
-      <div class="dn__cta"><a class="auth__go" href="#cart">ดูกล่องของฉัน</a><a class="auth__ghost" href="#shop">ช้อปต่อ</a></div>
+      <div class="dn__cta"><a class="auth__go" href="#${CART}">ดูกล่องของฉัน</a><a class="auth__ghost" href="#shop">ช้อปต่อ</a></div>
       <p class="bxp__note">ร้านตัวอย่าง: ไม่มีการตัดเงินหรือส่งของจริง</p></div>
     <div class="dn__box" id="dnBox" aria-hidden="true"><div class="dn__w" id="dnW"></div></div></section>`;
   const g = makeBox({ items: o.items, state: 'closed', taped: true, tag: '#' + o.no, label: { to: o.name, addr: o.how === 'pick' ? 'รับที่' + (s?.th || 'สาขา') : `${o.addr} ${o.zip}`, no: o.no } }), v = app.querySelector('#dnBox'), w = app.querySelector('#dnW');
@@ -658,7 +654,7 @@ function mountCloudDone(app, o) {
         ${st !== 'cancelled' ? `<ol class="dn__tl"><li class="on">สั่งซื้อแล้ว</li><li class="${n >= 3 || st === 'cod' ? 'on' : ''}">${st === 'cod' ? 'ยืนยันออเดอร์' : 'ชำระเงิน'}</li><li class="${n >= 4 ? 'on' : ''}">${o.how === 'pick' ? 'พร้อมรับที่ร้าน' : 'ส่งของแล้ว'}</li><li class="${n >= 5 ? 'on' : ''}">${o.how === 'pick' ? 'รับของแล้ว' : 'ถึงบ้าน'}</li></ol>` : ''}
         <div class="co__card dn__card"><p><b>${o.how === 'pick' ? 'รับที่' : 'ส่งถึง'}</b> ${esc(o.name)} · ${esc(fmtPhone(o.phone))}</p><p>${esc(o.how === 'pick' ? (s?.th || '') + ' · ร้านแจ้งเมื่อของพร้อม' : o.addr + ' ' + o.zip)}</p>
           <p><b>${units(o.items)} ชิ้น</b> · สินค้า ${baht(o.sub)} · ค่าส่ง ${o.ship ? baht(o.ship) : 'ฟรี'} · <b>รวม ${baht(o.total)}</b></p></div>
-        <div class="dn__cta"><a class="auth__go" href="#cart">ดูกล่องของฉัน</a><a class="auth__ghost" href="#shop">ช้อปต่อ</a></div></div>
+        <div class="dn__cta"><a class="auth__go" href="#${CART}">ดูกล่องของฉัน</a><a class="auth__ghost" href="#shop">ช้อปต่อ</a></div></div>
       <div class="dn__box" id="dnBox" aria-hidden="true"><div class="dn__w" id="dnW"></div></div></section>`;
     const g = makeBox({ items: o.items, state: n >= 3 ? 'closed' : 'open', taped: n >= 3, tag: '#' + o.no, label: n >= 3 ? { to: o.name, addr: o.how === 'pick' ? 'รับที่' + (s?.th || '') : `${o.addr} ${o.zip}`, no: o.no } : undefined }),
       v = app.querySelector('#dnBox'), w = app.querySelector('#dnW');

@@ -894,8 +894,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .bxt__arr{width:54px;height:54px;border:var(--line);background:#fff;font:400 24px/1 var(--disp);box-shadow:var(--sh)}
 .bxt__arr:active{transform:translate(2px,2px);box-shadow:none}
 .bxt__bar{position:absolute;left:clamp(14px,3.4vw,56px);right:clamp(14px,3.2vw,52px);bottom:24px;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:12px;transition:opacity .3s}
-.bxt__sum{background:#fff;border:var(--line);padding:10px 14px;font-size:16px;box-shadow:var(--sh)}
-.bxt__sum b{font-weight:800;margin-right:6px}
 .bxt__go{display:flex;align-items:center;height:54px;padding:0 26px;border:var(--line);background:#000;color:#fff;font:800 19px/1 var(--th);text-decoration:none;box-shadow:4px 4px 0 #fff,4px 4px 0 2px #000}
 .bxt__go:active{transform:translate(3px,3px);box-shadow:none}
 .bxt.focus .bxt__head,.bxt.focus .bxt__nav,.bxt.focus .bxt__bar,.bxt.focus .bx__card{opacity:0;pointer-events:none;visibility:hidden}
@@ -999,7 +997,7 @@ fieldset.co__card{display:grid;gap:12px}
   .bxt{min-height:560px}
   .bxt__head{top:84px}.bxt__h{font-size:clamp(38px,min(11.5vw,7svh),60px)}
   .bxt__nav{bottom:86px}.bxt__arr{width:46px;height:46px}
-  .bxt__bar{bottom:16px}.bxt__sum{font-size:14px;padding:8px 10px}.bxt__go{height:50px;padding:0 16px;font-size:17px}
+  .bxt__bar{bottom:16px}.bxt__go{height:50px;padding:0 16px;font-size:17px}
   .bxt__back{top:80px;height:42px}
   .bxp{left:10px;right:10px;width:auto;top:auto;bottom:10px;max-height:54svh;padding:16px;transform:translateY(calc(100% + 30px))}
   .co{padding:88px 14px 110px}
