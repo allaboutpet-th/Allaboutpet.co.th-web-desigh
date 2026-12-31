@@ -1,8 +1,6 @@
 /* ---------- shop filter as a paper shop map ----------
    Pressing "ตัวกรอง" picks a folded map up from the bottom-right corner and unfolds it.
-   1 who is it for (dog / cat faces)  2 budget (a wallet: more notes and coins
-   the bigger the budget, a black card for no limit)  3 which aisle (top-down floor plan). Brands are picked on the page itself (brand bar), so the map leaves them out.
-   Paw prints walk to the result button. */
+   1 who is it for (dog / cat faces)  2 budget (chips)  3 which aisle (a plain list with counts). Brands are picked on the page itself (brand bar), so the map leaves them out. The result count pops when it changes. */
 import { KIND, PRODUCTS } from './data.js';
 import { RM, fast, lenis, onSkip } from './main.js';
 import { sfx, hush } from './sfx.js';
@@ -30,8 +28,6 @@ const CAT = `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#000" stro
   <ellipse class="eye" cx="38" cy="54" rx="5" ry="6.5" fill="#000" stroke="none"/><ellipse class="eye" cx="62" cy="54" rx="5" ry="6.5" fill="#000" stroke="none"/>
   <path d="M45 63h10l-5 5z" fill="#FF7A8A" stroke-width="3"/><path d="M50 68q-4 6-9 3M50 68q4 6 9 3" fill="none" stroke-width="3"/>
   <path d="M16 62h14M17 71l13-4M84 62H70M83 71l-13-4" fill="none" stroke-width="2.5"/></g></svg>`;
-const PIN = `<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 30S3 18 3 11a9 9 0 0118 0c0 7-9 19-9 19z" fill="#E8463A" stroke="#000" stroke-width="2.5"/><circle cx="12" cy="11" r="3.5" fill="#fff" stroke="#000" stroke-width="2"/></svg>`;
-const PAW = `<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16.5" rx="5.6" ry="4.6"/><circle cx="5.4" cy="10.2" r="2.4"/><circle cx="9.6" cy="6" r="2.4"/><circle cx="14.4" cy="6" r="2.4"/><circle cx="18.6" cy="10.2" r="2.4"/></svg>`;
 /* the printed outside of the map: cover on the corner panel, the other top panels are seen while it opens */
 const OUTSIDE = () => [`<div class="mf__cover"><small>ALLABOUTPET</small><b>FILTER<br>MAP</b><span>แผนที่ตัวกรอง · พับเก็บได้</span></div>`,
   `<div class="mf__out"><b class="disp">วิธีใช้แผนที่</b><ol><li><i>1</i>มาซื้อให้ใคร</li><li><i>2</i>งบในกระเป๋า</li><li><i>3</i>เดินไปช่องไหน</li></ol></div>`,
@@ -56,24 +52,23 @@ export function shopMap({ get, act, countWith }) {
     <div class="smap__grid">
       <fieldset class="smap__sec smap__sec--pet"><legend><b>1</b>มาซื้อให้ใคร</legend>
         <div class="pets">${PETS.map(([k, l, svg]) => `<button type="button" class="pet pet--${k}" data-pet="${k}" aria-pressed="false">${svg}<span>${l}</span><small data-n></small></button>`).join('')}</div>
-        <p class="smap__hint">แตะหน้าน้องเพื่อทักทาย ร้านจะพาไปเฉพาะของที่น้องกินได้</p></fieldset>
+</fieldset>
       <fieldset class="smap__sec smap__sec--plan"><legend><b>3</b>เดินไปช่องไหน <small>เลือกได้หลายช่อง</small></legend>
-        <div class="plan"><span class="plan__cash" aria-hidden="true">แคชเชียร์</span>
+        <div class="plan">
           <div class="plan__row">${Object.entries(AISLE).map(([k, [c, col]]) => `<button type="button" class="ais" data-kind="${k}" style="--ac:${col}" aria-pressed="false">
-            <span class="ais__pin">${PIN}</span><span class="ais__racks" aria-hidden="true"><i></i><i></i></span><span class="ais__l"><b>${c}</b>${KIND[k]}</span><small data-n></small></button>`).join('')}</div>
-          <span class="plan__door" aria-hidden="true">▲ ทางเข้า</span><span class="plan__you" aria-hidden="true">คุณอยู่ที่นี่</span></div></fieldset>
+            <span class="ais__l"><b>${c}</b>${KIND[k]}</span><small data-n></small></button>`).join('')}</div>
+</div></fieldset>
       <fieldset class="smap__sec smap__sec--bud"><legend><b>2</b>งบในกระเป๋า <small>ราคาเริ่มต้นไม่เกินงบ</small></legend>
-        <div class="wal" aria-hidden="true"><div class="wal__cash"></div><div class="wal__body"><span class="wal__k">งบไม่เกิน</span><b class="wal__v disp"></b><i class="wal__clasp"></i></div></div>
         <div class="buds" role="radiogroup" aria-label="งบต่อชิ้น">${budgets().map(v => `<button type="button" role="radio" data-bud="${v}" aria-checked="false">${budLabel(v)}</button>`).join('')}<button type="button" role="radio" data-bud="custom" aria-checked="false">กำหนดเอง</button></div>
         <label class="buds__in" hidden><span>งบต่อชิ้นไม่เกิน</span><b>฿</b><input type="number" inputmode="numeric" min="1" max="99999" step="10" placeholder="เช่น 350" aria-label="พิมพ์งบต่อชิ้น (บาท)"></label></fieldset>
     </div>
     <footer class="smap__ft"><button type="button" class="lnk" data-clear>ล้างแผนที่</button>
-      <span class="smap__none" role="status">ยังไม่เจอสินค้า ลองเอาบางจุดออก</span><span class="paws" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i style="--i:${i}">${PAW}</i>`).join('')}</span>
+      <span class="smap__none" role="status">ยังไม่เจอสินค้า ลองเอาบางจุดออก</span>
       <button type="button" class="smap__go" data-close data-go>ไปดู <b data-total>0</b> รายการ →</button></footer>
   </section>`;
   document.body.append(el);
   const $ = s => el.querySelector(s), sheet = $('.smap__sheet');
-  let isOpen = false, ret = null, lastBud = null, lastTotal = null, anim = null;
+  let isOpen = false, ret = null, lastTotal = null, anim = null;
   const still = () => RM || fast();
 
   /* custom budget: typed amount applies a moment after the last key, so the wallet refills once, not per digit */
@@ -81,18 +76,6 @@ export function shopMap({ get, act, countWith }) {
   bIn.addEventListener('input', () => { clearTimeout(bT); bT = setTimeout(() => { const v = Math.min(99999, Math.max(0, Math.round(+bIn.value || 0)));
     if (v !== get().budget) { if (v) sfx('cash', { n: cashFor(v)[1] }); act('budget', v); } }, 380); });
   bIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); bIn.blur(); } });
-  function drawWallet(bud, animate) {
-    const cash = $('.wal__cash');
-    $('.wal__v').textContent = budLabel(bud);
-    el.querySelector('.wal').classList.toggle('wal--card', !bud);
-    if (!bud) cash.innerHTML = `<span class="ccard"><i class="ccard__chip"></i><b>ALLABOUTPET</b><small>BLACK · NO LIMIT</small></span>`;
-    else { const [notes, coins] = cashFor(bud);
-      cash.innerHTML = notes.map((v, i) => `<span class="bill bill--${v}" style="--i:${i};--n:${notes.length}"><b>${v}</b><i></i></span>`).join('')
-        + Array.from({ length: coins }, (_, i) => `<span class="coin" style="--i:${i}"></span>`).join(''); }
-    if (!animate || still()) return;
-    cash.querySelectorAll('.bill,.ccard').forEach((n, i) => n.animate([{ translate: '0 70%', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 420, delay: i * 70, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'backwards' }));
-    cash.querySelectorAll('.coin').forEach((c, i) => c.animate([{ translate: '0 -90px', opacity: 0 }, { translate: '0 0', opacity: 1, offset: .7 }, { translate: '0 -8px' }, { translate: '0 0' }], { duration: 520, delay: 160 + i * 80, easing: 'ease-in', fill: 'backwards' }));
-  }
 
   function sync() {
     const s = get(), pet = s.f === 'dog' || s.f === 'cat' ? s.f : 'all';
@@ -100,13 +83,12 @@ export function shopMap({ get, act, countWith }) {
     el.querySelectorAll('[data-kind]').forEach(b => { b.setAttribute('aria-pressed', s.kinds.has(b.dataset.kind)); const n = countWith({ kinds: new Set([b.dataset.kind]) }); b.querySelector('[data-n]').textContent = n; b.classList.toggle('zero', !n); });
     el.querySelectorAll('[data-bud]').forEach(b => b.setAttribute('aria-checked', b.dataset.bud === 'custom' ? custom : !custom && +b.dataset.bud === s.budget));
     bIn.parentElement.hidden = !custom; if (custom && document.activeElement !== bIn) bIn.value = s.budget || '';
-    if (s.budget !== lastBud) { drawWallet(s.budget, lastBud !== null && isOpen); lastBud = s.budget; }
     const total = countWith({});
     $('[data-total]').textContent = total; el.classList.toggle('smap--none', !total);
     if (total !== lastTotal && lastTotal !== null && isOpen && !still()) walk();
     lastTotal = total;
   }
-  const walk = () => el.querySelectorAll('.paws i').forEach((p, i) => p.animate([{ opacity: 0, scale: .4 }, { opacity: 1, scale: 1.15, offset: .5 }, { opacity: 1, scale: 1 }], { duration: 300, delay: i * 70, easing: 'ease-out', fill: 'backwards' }));
+  const walk = () => $('[data-total]').animate([{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], { duration: 320, easing: 'ease-out' });
   el.addEventListener('click', e => {
     const t = e.target.closest('[data-close],[data-clear],[data-pet],[data-kind],[data-bud]'); if (!t) return;
     if (t.dataset.clear != null) { sfx('remove'); custom = false; act('clear'); return; }
