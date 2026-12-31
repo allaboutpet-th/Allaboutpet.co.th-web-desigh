@@ -22,7 +22,7 @@ export function mountProfile(app) {
   const prof = load(u.id || u.phone), sd = seedOf(u.id || u.phone), favs = ['chicken', 'tuna', 'salmon', 'jerky', 'duck'].sort((a, b) => ((seedOf(a) + sd) % 7) - ((seedOf(b) + sd) % 7));
   const stats = [['chicken', 6 + sd % 30, 'ถุงที่สั่ง'], ['jerky', 3 + sd % 18, 'ขนมที่ให้น้อง'], ['tuna', 1 + sd % 4, 'สาขาที่แวะ']];
   let fav = 0, ava = localStorage.getItem(avaKey(u.id || u.phone)) || '';
-  const petLine = () => prof.pet ? `${prof.type === 'cat' ? 'ทาสของ' : 'เจ้าของ'}น้อง${prof.pet} · ${prof.type === 'cat' ? 'น้องแมว' : 'น้องหมา'}` : 'ยังไม่ได้ใส่ชื่อน้อง แตะ "ข้อมูลน้อง" ด้านล่าง';
+  const petLine = () => prof.pet ? `${prof.type === 'cat' ? 'ทาสของ' : 'เจ้าของ'}น้อง${prof.pet} · ${prof.type === 'cat' ? 'น้องแมว' : 'น้องหมา'}` : '';
 
   const paw = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="27" rx="8" ry="7"/><circle cx="9" cy="17" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="24" cy="9" r="4"/><circle cx="31" cy="17" r="4"/></svg>`;
   const ACOL = ['#F1CD7E', '#DF9E90', '#90C0DF', '#E9B4CA', '#BDAAE6', '#8BD17C'];
@@ -39,11 +39,11 @@ export function mountProfile(app) {
       <div class="pf__right">
         <div class="pf__id">
           <div class="pf__tag"><i class="pf__ring" aria-hidden="true"></i><span class="pf__hello disp">HELLO! ชื่อฉันคือ</span><h1 class="pf__name disp">${esc(firstName(u.name))}</h1><span class="pf__stamp" aria-hidden="true">${paw}</span></div>
-          <p class="pf__sub" id="pfSub">${esc(petLine())}</p>
+          <p class="pf__sub" id="pfSub"${prof.pet ? '' : ' hidden'}>${esc(petLine())}</p>
         </div>
-        <button type="button" class="pf__ach" id="pfAch" aria-expanded="false" aria-controls="pfAchList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M10 14h4v3h-4zM8 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><b class="disp">${ACH.length}</b> ความสำเร็จ<span class="pf__chev" aria-hidden="true">↓</span></button>
+        <div class="pf__sum"><button type="button" class="pf__ach" id="pfAch" aria-expanded="false" aria-controls="pfAchList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M10 14h4v3h-4zM8 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><b class="disp">${ACH.length}</b> ความสำเร็จ<span class="pf__chev" aria-hidden="true">↓</span></button>
+        <ul class="pf__stats" aria-label="สรุปการสั่งซื้อ">${stats.map(([id, n, l], i) => `<li style="--i:${i};--c:${byId(id).color}"><img src="${thumb(id)}" alt=""><b class="disp">${n}</b><span>${l}</span></li>`).join('')}</ul></div>
         <ul class="pf__achl" id="pfAchList" hidden>${ACH.map(([t, d], i) => `<li style="--c:${ACOL[i]}"><i class="disp">${String(i + 1).padStart(2, '0')}</i><b>${t}</b><span>${d}</span></li>`).join('')}</ul>
-        <div class="pf__stats">${stats.map(([id, n, l], i) => `<div class="pf__card" style="--i:${i};--c:${byId(id).color}"><img src="${thumb(id)}" alt=""><b class="disp">${n}</b><span>${l}</span></div>`).join('')}</div>
         <div class="pf__card pf__fav" id="pfFav" style="--c:${byId(favs[0]).color}"><img id="pfFavImg" src="${thumb(favs[0])}" alt=""><div><span class="disp">สูตรโปรด</span><b id="pfFavN">${esc(byId(favs[0]).th)}</b><small id="pfFavC">สั่งไปแล้ว ${4 + sd % 20} ครั้ง</small></div>
           <button type="button" class="pf__shuf" id="pfShuf" aria-label="ดูสูตรโปรดอันถัดไป"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
         <div class="pf__two">
@@ -84,7 +84,7 @@ export function mountProfile(app) {
     setTimeout(() => { im.src = thumb(p.id); $('#pfFavN').textContent = p.th; $('#pfFav').style.setProperty('--c', p.color); $('#pfFavC').textContent = `สั่งไปแล้ว ${2 + (sd + fav * 7) % 20} ครั้ง`; }, RM ? 0 : 140); };
   let type = prof.type || 'dog';
   app.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { type = b.dataset.ty; app.querySelectorAll('[data-ty]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-  $('#pfPet').onsubmit = e => { e.preventDefault(); prof.pet = $('#pfPetN').value.trim(); prof.type = type; localStorage.setItem(profKey(u.id || u.phone), JSON.stringify(prof)); $('#pfSub').textContent = petLine(); toast('บันทึกข้อมูลน้องแล้ว'); };
+  $('#pfPet').onsubmit = e => { e.preventDefault(); prof.pet = $('#pfPetN').value.trim(); prof.type = type; localStorage.setItem(profKey(u.id || u.phone), JSON.stringify(prof)); $('#pfSub').textContent = petLine(); $('#pfSub').hidden = !prof.pet; toast('บันทึกข้อมูลน้องแล้ว'); };
   $('#pfOut').onclick = () => signOut(() => { location.hash = 'home'; });
   /* ---------- my addresses: the same book checkout fills from ---------- */
   let editing = null, sureT = 0;
