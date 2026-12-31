@@ -3275,3 +3275,26 @@ html.cop-on{overflow:hidden}
 @keyframes csBlinkC{0%,93%,100%{opacity:0}95%,97%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.cs__all,.cs__eo,.cs__ec{animation:none}}
 @media (max-width:760px){.bxcs{translate:150px 0}}
+/* pay through LINE popup: open-LINE button + QR of the same link */
+.lp{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:clamp(10px,3vw,36px)}
+.lp__bg{position:absolute;inset:0;background:rgba(20,14,6,.55);opacity:0;transition:opacity .25s}
+.lp__win{position:relative;width:min(820px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:#fff;border:var(--line);box-shadow:10px 10px 0 #000;padding:clamp(18px,3vw,32px);
+  opacity:0;transform:translateY(24px) scale(.98);transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1)}
+.lp.on .lp__bg{opacity:1}.lp.on .lp__win{opacity:1;transform:none}
+.lp__x{position:absolute;top:14px;right:14px}
+.lp__h{font:800 clamp(26px,3.4vw,40px)/1.15 var(--th);margin:8px 56px 18px 0}.lp__h b{white-space:nowrap}
+.lp__grid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:clamp(16px,3vw,32px);align-items:start}
+.lp__btn{display:flex;justify-content:center;width:100%;box-sizing:border-box}
+.lp__how{margin:16px 0 0;padding-left:1.3em;display:grid;gap:8px;font-size:16px;line-height:1.5}
+.lp__qr{margin:0;display:grid;gap:10px;justify-items:center;text-align:center}
+.lp__qrb{width:100%;max-width:260px;border:var(--line);padding:8px;background:#fff;box-sizing:border-box}.lp__qrb svg{display:block;width:100%;height:auto}
+.lp__qr figcaption{display:grid;gap:4px;font-size:14px;line-height:1.45}.lp__qr figcaption b{font-size:16px}
+.lp__ph{display:none}
+.lp__alt{margin-top:20px;padding-top:14px;border-top:2px dashed #000;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:14px}
+.lp__alt button{border:2px solid #000;background:#fff;padding:8px 12px;font-weight:800}
+@media (max-width:760px){
+  .lp{padding:0;place-items:end stretch}.lp__win{max-height:94svh;border-width:3px 0 0;box-shadow:none;padding:20px 16px 28px}
+  .lp__grid{grid-template-columns:1fr}.lp__qrb{max-width:220px}
+  .lp__pc{display:none}.lp__ph{display:block}
+}
+@media (prefers-reduced-motion:reduce){.lp__bg,.lp__win{transition:none}}
