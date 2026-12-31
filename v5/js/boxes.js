@@ -15,6 +15,7 @@ import { sfx, hush } from './sfx.js';
 import { addrs, defAddr, saveAddr, LABELS, short } from './addr.js';
 import { cloud, rpc } from './spinStore.js';
 import { LINE_OA } from './spinConfig.js';
+import { CASHIER_SVG } from './cashier.js';
 
 /* ---------- orders ---------- */
 const okey = () => 'aap-orders-' + (me()?.id || me()?.phone || 'guest');
@@ -135,6 +136,39 @@ const csh = (x, y, z, w, d, k = .45) => `<i class="wh whsh" style="width:${w + 4
 const cv = (kind, W, H, R, tr, cls = '') => `<canvas class="wh cv ${cls}" data-cv="${kind}" data-r="${R}" width="${Math.max(2, Math.round(W * R))}" height="${Math.max(2, Math.round(H * R))}" style="width:${W}px;height:${H}px;transform:${tr}"></canvas>`;
 const PAINT = {
   // plain back wall: one soft warm tone, a gentle light from above, no pattern
+  // shelving wall full of packs: soft back boards, light wood shelves, the shop's real packs drawn on as they load
+  /* shelving wall full of packs, laid out like a real shop shelf: each product stands in a group of 3 facings, every pack's
+     base sits on the shelf (the transparent margin around each picture is trimmed first), the shelf's front lip covers
+     the bottoms, and a price strip runs along the lip */
+  shelves(c, W, H) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#EFE3CE'); g.addColorStop(1, '#E0D0B4'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const ROW = 270, PH = 160, LIP = 26, BAY = 620, rows = []; for (let y = H - 30; y - PH > 20; y -= ROW) rows.push(y);
+    const lip = () => rows.forEach(y => { c.fillStyle = '#C99A62'; c.fillRect(0, y - 4, W, LIP); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(0, y - 4, W, 3);
+      c.fillStyle = 'rgba(70,40,10,.4)'; c.fillRect(0, y + LIP - 6, W, 2); const sg = c.createLinearGradient(0, y + LIP - 4, 0, y + LIP + 50); sg.addColorStop(0, 'rgba(70,45,15,.3)'); sg.addColorStop(1, 'rgba(70,45,15,0)'); c.fillStyle = sg; c.fillRect(0, y + LIP - 4, W, 54); });
+    const uprights = () => { for (let x = 0; x < W; x += BAY) { c.fillStyle = '#BFA380'; c.fillRect(x, 0, 12, H); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(x, 0, 3, H); } };
+    // the back of each shelf: a darker band where the packs stand, so they read as standing in a cubby, not stuck on the wall
+    rows.forEach(y => { const bg = c.createLinearGradient(0, y - PH - 40, 0, y); bg.addColorStop(0, 'rgba(90,60,25,0)'); bg.addColorStop(1, 'rgba(90,60,25,.16)'); c.fillStyle = bg; c.fillRect(0, y - PH - 40, W, PH + 40); });
+    uprights(); lip();
+    const L = PRODUCTS.filter(p => !p.hidden); if (!L.length) return;
+    const imgs = L.map(p => { const im = new Image(); im.src = thumb(p.id); return im; });
+    const trim = im => { const w = im.naturalWidth, h = im.naturalHeight, t = document.createElement('canvas'); t.width = w; t.height = h; const x = t.getContext('2d'); x.drawImage(im, 0, 0);
+      const d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = 0, y1 = 0;
+      for (let y = 0; y < h; y += 2) for (let xx = 0; xx < w; xx += 2) if (d[(y * w + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      return x1 > x0 ? [x0, y0, x1 - x0 + 2, y1 - y0 + 2] : [0, 0, w, h]; };
+    const draw = () => { const ok = imgs.map(im => im.naturalWidth ? [im, trim(im)] : null).filter(Boolean); if (!ok.length) return;
+      c.fillStyle = g; c.fillRect(0, 0, W, H); rows.forEach(y => { const bg = c.createLinearGradient(0, y - PH - 40, 0, y); bg.addColorStop(0, 'rgba(90,60,25,0)'); bg.addColorStop(1, 'rgba(90,60,25,.16)'); c.fillStyle = bg; c.fillRect(0, y - PH - 40, W, PH + 40); });
+      uprights();
+      rows.forEach((y, ri) => { let k = ri * 2;
+        for (let bx = 0; bx < W; bx += BAY) { let x = bx + 20;
+          while (true) { const [im, [sx, sy, sw, sh]] = ok[k % ok.length], h = PH, w = h * sw / sh;
+            if (x + 3 * (w + 3) > bx + BAY - 8) break;
+            for (let f = 0; f < 3; f++) { const fx = x + f * (w + 3);
+              c.fillStyle = 'rgba(60,35,10,.28)'; c.beginPath(); c.ellipse(fx + w / 2, y + 2, w * .52, 7, 0, 0, Math.PI * 2); c.fill(); // contact shadow on the shelf
+              c.drawImage(im, sx, sy, sw, sh, fx, y + 10 - h, w, h); }
+            k++; x += 3 * (w + 3) + 14; } } });
+      lip();
+      // price strips on the lip, one under each group
+      rows.forEach(y => { for (let bx = 0; bx < W; bx += BAY) for (let x = bx + 40; x < bx + BAY - 60; x += 150) { c.fillStyle = '#FFFCF4'; c.fillRect(x, y + 2, 44, 14); c.fillStyle = '#E34B2E'; c.fillRect(x, y + 2, 10, 14); } }); };
+    let left = imgs.length; imgs.forEach(im => { const done = () => { if (--left === 0) draw(); }; if (im.complete) done(); else { im.onload = done; im.onerror = done; } }); },
   plain(c, W, H) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#F3E9D8'); g.addColorStop(.75, '#EADCC4'); g.addColorStop(1, '#DCCBAE'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
   floor(c, W, H) { c.fillStyle = '#8F8473'; c.fillRect(0, 0, W, H); for (let x = 315; x < W; x += 630) glow(c, x, H * .45, 330, 380, 'rgba(255,240,200,.3)');
     c.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 238; x < W; x += 240) c.fillRect(x, 0, 2, H);
@@ -162,12 +196,17 @@ function till() {
     + cub(184, -372, 56, 30, 30, 26, '#F4ECDD', { cls: 'tl' })
     + cub(-210, -330, 0, 52, 72, 22, '#3A3530', { cls: 'tl', top: 'linear-gradient(#1C1916,#1C1916) 50% 22%/70% 30% no-repeat,repeating-linear-gradient(90deg,transparent 0 9px,rgba(255,255,255,.18) 9px 11px) 50% 78%/70% 30% no-repeat,', front: 'linear-gradient(#F1CD7E,#F1CD7E) 50% 50%/70% 40% no-repeat,' });
 }
+const CZ = 300, CK = .6; // top of the cashier picture and its scale (the picture is 400 × 600)
 const ZS = 250; // zone seam: left = cashier (wood counter), right = where the paid boxes stand (packing mat)
-/* the room behind the counter: one plain wall in a soft warm colour and the floor, nothing on it (shelves of packs and signs went: too busy behind the basket) */
+/* the room behind the counter: a wall of shelves full of packs, the cashier standing behind the counter, a plain wall above */
 function warehouse(x0, x1) {
   // the wall and floor run well past both ends so no dark gap shows at the screen edges
   const FZ = -90, WY = -1520, M = 2400, W = x1 - x0 + 2 * M;
-  return cv('plain', W, 1600, .1, `translate3d(${x0 - M}px,${WY}px,${FZ + 1600}px) rotateX(-90deg)`) + cv('floor', W, -420 - WY, .2, `translate3d(${x0 - M}px,${WY}px,${FZ}px)`);
+  const SY = -1060, SH = 1180; // shelving: closer than the wall, tall enough to fill the view behind the cashier
+  return cv('plain', W, 1600, .1, `translate3d(${x0 - M}px,${WY}px,${FZ + 1600}px) rotateX(-90deg)`) + cv('floor', W, -420 - WY, .2, `translate3d(${x0 - M}px,${WY}px,${FZ}px)`)
+    + cv('shelves', W, SH, .34, `translate3d(${x0 - M}px,${SY}px,${FZ + SH}px) rotateX(-90deg)`)
+    // she stands just behind the counter, right behind the basket; the counter top hides her below the waist
+    + `<div class="bxcs" style="transform:translate3d(${-200 * CK}px,-560px,${CZ}px) rotateX(-90deg) scale(${CK})">${CASHIER_SVG}</div>`;
 }
 
 /* ================= CART PAGE ================= */
@@ -383,7 +422,9 @@ export function mountCart(app) {
       else cancelOrder(); return; }
     if (e.target.id === 'bxAgain') { const o = boxes[focus].o; o.items.forEach(i => byId(i.id) && addToCart(i.id, i.s, i.q)); toast('ใส่ของจากออเดอร์นี้ลงตะกร้าแล้ว'); close(); }
   });
-  const off = onCart(() => { build(); pose(); kick(); });
+  const cs = () => $('#bxWh .bxcs'); let csT = 0;
+  const hop = () => { const e = cs(); if (!e || RM) return; e.classList.remove('talk'); void e.offsetWidth; e.classList.add('talk'); clearTimeout(csT); csT = setTimeout(() => e.classList.remove('talk'), 1300); };
+  const off = onCart(() => { build(); pose(); kick(); hop(); });
 
   // drag / swipe / wheel-x to slide along the table; tap a box to open it
   let drag = null;

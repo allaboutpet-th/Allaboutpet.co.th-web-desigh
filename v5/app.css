@@ -3261,3 +3261,17 @@ html.cop-on{overflow:hidden}
 .bxt .whsign{box-shadow:0 18px 34px rgba(0,0,0,.3),inset 0 2px 0 rgba(255,255,255,.12)}
 /* basket: warm brown outlines instead of black ink, a little sheen on the rim and handle */
 .bxt .bx__f,.bxt .bx__fl{border-color:rgba(60,35,10,.35)}
+/* cart scene: the cashier, a flat cut-out that breathes, blinks, and hops with a smile when the cart changes */
+.bxcs{position:absolute;left:0;top:0;width:400px;height:600px;transform-origin:0 0;pointer-events:none}
+.bxcs .cs{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 12px 10px rgba(60,35,10,.25))}
+.cs__all{transform-origin:200px 600px;animation:csBreath 3.6s ease-in-out infinite}
+.cs__ec,.cs__m2{opacity:0}
+.cs__eo{animation:csBlinkO 4.6s infinite}.cs__ec{animation:csBlinkC 4.6s infinite}
+.bxcs.talk .cs__all{animation:csHop .5s cubic-bezier(.3,0,.3,1) 2}
+.bxcs.talk .cs__m1{opacity:0}.bxcs.talk .cs__m2{opacity:1}
+@keyframes csBreath{50%{transform:translateY(5px) scaleY(.99)}}
+@keyframes csHop{0%,100%{transform:none}40%{transform:translateY(-22px) rotate(-1.5deg)}70%{transform:translateY(3px)}}
+@keyframes csBlinkO{0%,93%,100%{opacity:1}95%,97%{opacity:0}}
+@keyframes csBlinkC{0%,93%,100%{opacity:0}95%,97%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.cs__all,.cs__eo,.cs__ec{animation:none}}
+@media (max-width:760px){.bxcs{translate:150px 0}}
