@@ -48,10 +48,10 @@ const CUTTER = '<svg viewBox="0 0 120 30" aria-hidden="true"><path d="M92 9 L118
 const dims = n => n <= 3 ? [220, 150, 110] : n <= 8 ? [280, 190, 130] : [340, 228, 150];
 const ANG = { closed: [0, 0], loose: [104, 118], open: [178, 184] }; // [short, long] flap angles
 export function makeBox({ items = [], state = 'loose', taped = false, tag = '', label = null, card = null, basket = false }) {
-  // basket: the unpaid cart is a woven shopping basket (open top, handle, no flaps); paying packs it into a taped box
+  // basket: the unpaid cart is a plastic supermarket basket (open top, slotted walls, no handle, no flaps); paying packs it into a taped box
   const [w, d, h0] = dims(units(items) || 1), h = basket ? Math.round(h0 * .72) : h0, fs = Math.min(w, d) * .45, fl = d / 2, tw = Math.max(26, d * .2);
   const el = document.createElement('div'); el.className = basket ? 'bx bx--bk' : 'bx';
-  const TA = 9, tp = Math.round(h * Math.sin(TA * Math.PI / 180)), clip = `clip-path:polygon(0 0,100% 0,calc(100% - ${tp}px) 100%,${tp}px 100%);`, hw = Math.round(w * .6), hh = Math.round(h * 1.1); el.style.setProperty('--h', h + 'px');
+  const TA = 9, tp = Math.round(h * Math.sin(TA * Math.PI / 180)), clip = `clip-path:polygon(0 0,100% 0,calc(100% - ${tp}px) 100%,${tp}px 100%);`; el.style.setProperty('--h', h + 'px');
   const T = (x, y, z, rest = '') => `transform:translate3d(${x}px,${y}px,${z}px) ${rest}`;
   // contents: one pack per unit (max 14), tossed in loose: each pack's spot comes from its own key (product + unit no.),
   // so adding one more never moves the others. Open boxes get bubble wrap lining the walls.
@@ -76,9 +76,8 @@ export function makeBox({ items = [], state = 'loose', taped = false, tag = '', 
     <div class="bx__f bx__w bx__in" style="width:${w}px;height:${h}px;${T(-w / 2, -d / 2, h, 'rotateX(-90deg)')}"></div>`}
     ${basket ? `<div class="bx__f bx__w bx__side" style="width:${d}px;height:${h}px;${clip}${T(w / 2, -d / 2, h, `rotateZ(90deg) rotateX(${-90 + TA}deg)`)}"></div>
     <div class="bx__f bx__w bx__side" style="width:${d}px;height:${h}px;${clip}${T(-w / 2, -d / 2, h, `rotateZ(90deg) rotateX(${-90 - TA}deg)`)}"></div>
-    <div class="bx__f bx__w bx__front" style="width:${w}px;height:${h}px;${clip}${T(-w / 2, d / 2, h, `rotateX(${-90 - TA}deg)`)}"><i class="bx__cloth"></i><div class="bx__bkt"><i class="bx__str"></i>${PAW}<b class="disp">ALLABOUTPET</b><span>${esc(tag || 'ตะกร้า')}</span></div></div>
-    <div class="bx__rim" style="width:${w + 10}px;height:${d + 10}px;${T(-w / 2 - 5, -d / 2 - 5, h + 1)}"></div>
-    <div class="bx__hdl" style="width:${hw}px;height:${hh}px;${T(-hw / 2, 0, h + 3, 'rotateX(90deg)')}"><svg viewBox="0 0 ${hw} ${hh}" aria-hidden="true"><path d="M7 0C7 ${hh * 1.3} ${hw - 7} ${hh * 1.3} ${hw - 7} 0" fill="none" stroke="#000" stroke-width="15"/><path d="M7 0C7 ${hh * 1.3} ${hw - 7} ${hh * 1.3} ${hw - 7} 0" fill="none" stroke="#C68A3A" stroke-width="9"/><path d="M7 0C7 ${hh * 1.3} ${hw - 7} ${hh * 1.3} ${hw - 7} 0" fill="none" stroke="#7a4d18" stroke-width="9" stroke-dasharray="3 5"/><path d="M7 0C7 ${hh * 1.3} ${hw - 7} ${hh * 1.3} ${hw - 7} 0" fill="none" stroke="#F2C77C" stroke-width="2" transform="translate(0 -2)"/></svg></div>`
+    <div class="bx__f bx__w bx__front" style="width:${w}px;height:${h}px;${clip}${T(-w / 2, d / 2, h, `rotateX(${-90 - TA}deg)`)}"><div class="bx__bkt">${PAW}<b class="disp">ALLABOUTPET</b><span>${esc(tag || 'ตะกร้า')}</span></div></div>
+    <div class="bx__rim" style="width:${w + 10}px;height:${d + 10}px;${T(-w / 2 - 5, -d / 2 - 5, h + 1)}"></div>`
     : `<div class="bx__f bx__w bx__side" style="width:${d}px;height:${h}px;${T(w / 2, -d / 2, h, 'rotateZ(90deg) rotateX(-90deg)')}">${PAW}<span>KEEP DRY · เก็บในที่แห้ง</span></div>
     <div class="bx__f bx__w bx__side" style="width:${d}px;height:${h}px;${T(-w / 2, -d / 2, h, 'rotateZ(90deg) rotateX(-90deg)')}">${PAW}<span>KEEP DRY · เก็บในที่แห้ง</span></div>`}
     ${basket ? '' : `<div class="bx__f bx__w bx__front" style="width:${w}px;height:${h}px;${T(-w / 2, d / 2, h, 'rotateX(-90deg)')}">
