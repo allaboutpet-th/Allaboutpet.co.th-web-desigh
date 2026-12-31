@@ -47,10 +47,18 @@ const PAW = '<img class="bx__paw" src="img/mark.svg" alt="">';
 const ICONS = ['<path d="M8 20V6M4 10l4-4 4 4M18 20V6M14 10l4-4 4 4"/>', '<path d="M4 13a9 9 0 0 1 18 0zM13 13v6a2 2 0 0 1-4 0M13 4v0"/>', '<path d="M8 4h10l-1 7a4 4 0 0 1-8 0zM13 15v6M9 21h8"/>'].map(p => `<svg viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`).join('');
 const CUTTER = '<svg viewBox="0 0 120 30" aria-hidden="true"><path d="M92 9 L118 15 L92 21 Z" fill="#DDE3EA" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M96 12 L112 15 L96 18" fill="none" stroke="#9AA6B2" stroke-width="1.5"/><rect x="4" y="4" width="90" height="22" rx="6" fill="#F1CD7E" stroke="#000" stroke-width="2.5"/><rect x="12" y="9" width="44" height="12" rx="3" fill="#000"/><rect x="62" y="1" width="14" height="8" rx="2" fill="#DF9E90" stroke="#000" stroke-width="2"/><path d="M16 15h36" stroke="#F1CD7E" stroke-width="2" stroke-dasharray="3 4"/></svg>';
 const dims = n => n <= 3 ? [220, 150, 110] : n <= 8 ? [280, 190, 130] : [340, 228, 150];
+/* real-world scale for the basket scene: 5.5 px ≈ 1 cm (the basket is about 42 × 30 × 22 cm, the cashier about 160 cm tall).
+   A pack's height comes from its size label: a 1.5 kg bag stands about 30 cm, 7 kg about 50 cm, a 100 g treat pouch about
+   12 cm, a 200 ml can about 15 cm; counts (ชิ้น, ซอง, แผ่น) get a box of about 14 cm. */
+const PXCM = 5.5;
+const bdims = n => n <= 3 ? [240, 165, 120] : n <= 8 ? [300, 205, 128] : [360, 245, 136];
+const packCm = (id, si) => { const lb = String(byId(id)?.sizes?.[si]?.[0] || ''), m = lb.match(/([\d.]+)\s*(กก|ก\.|มล|ลิตร)/);
+  if (!m) return 14; const v = parseFloat(m[1]), kg = m[2] === 'กก' ? v : m[2] === 'ลิตร' ? v : v / 1000;
+  return Math.max(8, Math.min(58, 26 * Math.cbrt(kg))); };
 const ANG = { closed: [0, 0], loose: [104, 118], open: [178, 184] }; // [short, long] flap angles
 export function makeBox({ items = [], state = 'loose', taped = false, tag = '', label = null, card = null, basket = false }) {
   // basket: the unpaid cart is a plastic supermarket basket (open top, slotted walls, no handle, no flaps); paying packs it into a taped box
-  const [w, d, h0] = dims(units(items) || 1), h = basket ? Math.round(h0 * .72) : h0, fs = Math.min(w, d) * .45, fl = d / 2, tw = Math.max(26, d * .2);
+  const [w, d, h0] = (basket ? bdims : dims)(units(items) || 1), h = h0, fs = Math.min(w, d) * .45, fl = d / 2, tw = Math.max(26, d * .2);
   const el = document.createElement('div'); el.className = basket ? 'bx bx--bk' : 'bx';
   const TA = 9, tp = Math.round(h * Math.sin(TA * Math.PI / 180)), clip = `clip-path:polygon(0 0,100% 0,calc(100% - ${tp}px) 100%,${tp}px 100%);`; el.style.setProperty('--h', h + 'px');
   const T = (x, y, z, rest = '') => `transform:translate3d(${x}px,${y}px,${z}px) ${rest}`;
@@ -58,10 +66,18 @@ export function makeBox({ items = [], state = 'loose', taped = false, tag = '', 
   // so adding one more never moves the others. Open boxes get bubble wrap lining the walls.
   const hs = str => { let x = 2166136261; for (const ch of str) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return (x >>> 0) % 2147483646 + 1; };
   const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const pcs = items.flatMap(i => Array.from({ length: Math.min(i.q, 14) }, (_, j) => ({ id: i.id, key: i.id + '#' + i.s + '#' + j }))).slice(0, 14), n = pcs.length;
+  const pcs = items.flatMap(i => Array.from({ length: Math.min(i.q, 14) }, (_, j) => ({ id: i.id, s: i.s, key: i.id + '#' + i.s + '#' + j }))).slice(0, 14), n = pcs.length;
   const IW = w * .8, ID = d * .74, iw = Math.min(w * .26, d * .3), ih = iw * 1.28;
   let inner = '';
-  pcs.forEach((p, k) => { const r = rng(hs(p.key)), cx = (r() - .5) * (IW - iw * .9), cy = (r() - .5) * (ID - ih * .8), rot = (r() - .5) * 70;
+  // basket: the packs stand up in it at real size, tallest at the back, sticking out above the rim like in a real basket
+  if (basket) { const st = pcs.map(p => ({ ...p, ph: packCm(p.id, p.s) * PXCM })).sort((a, b) => b.ph - a.ph);
+    // pack pictures are 360 × 460 with a clear margin: the pack itself fills about 73% of the height and ends 12% above the bottom
+    const vw = st.reduce((a, p) => a + p.ph * .69, 0) / Math.max(1, st.length), per = Math.max(1, Math.min(st.length, Math.floor((w - 16) / (vw * .78)))), rows = Math.ceil(st.length / per);
+    st.forEach((p, k) => { const r = rng(hs(p.key)), row = Math.floor(k / per), col = k % per, inRow = Math.min(per, st.length - row * per);
+      const IH = p.ph / .73, IW = IH * 360 / 460, cx = inRow === 1 ? (r() - .5) * 20 : ((col + .5) / inRow - .5) * (w - 16 - p.ph * .69 * .7) + (r() - .5) * 8;
+      const cy = rows === 1 ? 0 : (row / (rows - 1) - .5) * (d - 60), lean = (r() - .5) * 10, x = cx - IW / 2, y = cy - IH / 2, z = 3 + IH * .38;
+      inner += `<img class="bx__it" data-up="1" data-k="${p.key}" data-t="${x},${y},${z},${lean.toFixed(1)}" src="${thumb(p.id)}" alt="" style="width:${IW}px;height:${IH}px;${T(x, y, z, `rotateX(-90deg) rotate(${lean.toFixed(1)}deg)`)}">`; }); }
+  else pcs.forEach((p, k) => { const r = rng(hs(p.key)), cx = (r() - .5) * (IW - iw * .9), cy = (r() - .5) * (ID - ih * .8), rot = (r() - .5) * 70;
     inner += `<img class="bx__it" data-k="${p.key}" data-t="${cx - iw / 2},${cy - ih / 2},${4 + k * 1.6},${rot.toFixed(1)}" src="${thumb(p.id)}" alt="" style="width:${iw}px;height:${ih}px;${T(cx - iw / 2, cy - ih / 2, 4 + k * 1.6, `rotate(${rot.toFixed(1)}deg)`)}">`; });
   if (!taped && !basket) {
     // bubble wrap lines the four inner walls, tucked over the rim and slumping a little inward
@@ -196,7 +212,7 @@ function till() {
     + cub(184, -372, 56, 30, 30, 26, '#F4ECDD', { cls: 'tl' })
     + cub(-210, -330, 0, 52, 72, 22, '#3A3530', { cls: 'tl', top: 'linear-gradient(#1C1916,#1C1916) 50% 22%/70% 30% no-repeat,repeating-linear-gradient(90deg,transparent 0 9px,rgba(255,255,255,.18) 9px 11px) 50% 78%/70% 30% no-repeat,', front: 'linear-gradient(#F1CD7E,#F1CD7E) 50% 50%/70% 40% no-repeat,' });
 }
-const CZ = 300, CK = .6; // top of the cashier picture and its scale (the picture is 400 × 600)
+const CZ = 400, CK = .78; // top of the cashier picture and its scale (the picture is 400 × 600)
 const ZS = 250; // zone seam: left = cashier (wood counter), right = where the paid boxes stand (packing mat)
 /* the room behind the counter: a wall of shelves full of packs, the cashier standing behind the counter, a plain wall above */
 function warehouse(x0, x1) {
@@ -206,7 +222,7 @@ function warehouse(x0, x1) {
   return cv('plain', W, 1600, .1, `translate3d(${x0 - M}px,${WY}px,${FZ + 1600}px) rotateX(-90deg)`) + cv('floor', W, -420 - WY, .2, `translate3d(${x0 - M}px,${WY}px,${FZ}px)`)
     + cv('shelves', W, SH, .34, `translate3d(${x0 - M}px,${SY}px,${FZ + SH}px) rotateX(-90deg)`)
     // she stands just behind the counter, right behind the basket; the counter top hides her below the waist
-    + `<div class="bxcs" style="transform:translate3d(${-200 * CK}px,-560px,${CZ}px) rotateX(-90deg) scale(${CK})">${CASHIER_SVG}</div>`;
+    + `<div class="bxcs" style="transform:translate3d(${-200 * CK + 30}px,-560px,${CZ}px) rotateX(-90deg) scale(${CK})">${CASHIER_SVG}</div>`;
 }
 
 /* ================= CART PAGE ================= */
@@ -249,7 +265,7 @@ export function mountCart(app) {
     const now = new Set([...g.el.querySelectorAll('.bx__it')].map(i => i.dataset.k)), old = seen; seen = now;
     if (!old || RM) return;
     let d = 0; g.el.querySelectorAll('.bx__it').forEach(img => { if (old.has(img.dataset.k)) return;
-      const [x, y, z, rot] = img.dataset.t.split(',').map(Number), at = (zz, rr, sc = 1) => `translate3d(${x}px,${y}px,${zz}px) rotate(${rr}deg) scale(${sc})`;
+      const [x, y, z, rot] = img.dataset.t.split(',').map(Number), up = img.dataset.up ? 'rotateX(-90deg) ' : '', at = (zz, rr, sc = 1) => `translate3d(${x}px,${y}px,${zz}px) ${up}rotate(${rr}deg) scale(${sc})`;
       img.animate([{ transform: at(z + g.h + 340, rot - 50, 1.15), opacity: 0, easing: 'cubic-bezier(.55,0,1,.45)' }, { opacity: 1, offset: .12 },
         { transform: at(z, rot + 6, 1), offset: .62, easing: 'cubic-bezier(0,.5,.5,1)' }, { transform: at(z + 22, rot - 3, 1), offset: .8, easing: 'cubic-bezier(.5,0,1,.5)' }, { transform: at(z, rot) }],
         { duration: 720, delay: d, fill: 'backwards' }); sfx('bkdrop', { t: (d + 450) / 1000 }); d += 90; });
@@ -366,7 +382,7 @@ export function mountCart(app) {
     const flyCam = glideP('close', null, qk ? 1 : 1500);
     const its = [...el.querySelectorAll('.bx__it')];
     if (!qk) its.forEach((_, k) => { sfx('fly', { t: (650 + k * 80) / 1000 }); sfx('shelf', { t: (650 + k * 80 + 1410) / 1000 }); });
-    const flights = its.map((img, k) => { const [x, y, zz, rot] = img.dataset.t.split(',').map(Number), at = (X, Y, Z, R, S = 1) => `translate3d(${X}px,${Y}px,${Z}px) rotate(${R}deg) scale(${S})`;
+    const flights = its.map((img, k) => { const [x, y, zz, rot] = img.dataset.t.split(',').map(Number), up = img.dataset.up ? 'rotateX(-90deg) ' : '', at = (X, Y, Z, R, S = 1) => `translate3d(${X}px,${Y}px,${Z}px) ${up}rotate(${R}deg) scale(${S})`;
       const tx = x + (((k * 53) % 9) - 4) * 40, lv = [0, 230, 460][k % 3], ty = -1330 + 150 - 70, tz = -90 + lv + 30;
       return qk ? null : img.animate([{ transform: at(x, y, zz, rot) }, { transform: at(x, y, zz + g.h + 60, rot + 20, 1.1), offset: .2, easing: 'cubic-bezier(.3,0,.5,1)' },
         { transform: at((x + tx) / 2, (y + ty) / 2, Math.max(zz, tz) + 520, rot + 120, 1.05), offset: .6, easing: 'cubic-bezier(.4,0,.7,1)' },
