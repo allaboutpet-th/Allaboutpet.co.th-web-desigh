@@ -48,13 +48,13 @@ const ICONS = ['<path d="M8 20V6M4 10l4-4 4 4M18 20V6M14 10l4-4 4 4"/>', '<path 
 const CUTTER = '<svg viewBox="0 0 120 30" aria-hidden="true"><path d="M92 9 L118 15 L92 21 Z" fill="#DDE3EA" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M96 12 L112 15 L96 18" fill="none" stroke="#9AA6B2" stroke-width="1.5"/><rect x="4" y="4" width="90" height="22" rx="6" fill="#F1CD7E" stroke="#000" stroke-width="2.5"/><rect x="12" y="9" width="44" height="12" rx="3" fill="#000"/><rect x="62" y="1" width="14" height="8" rx="2" fill="#DF9E90" stroke="#000" stroke-width="2"/><path d="M16 15h36" stroke="#F1CD7E" stroke-width="2" stroke-dasharray="3 4"/></svg>';
 const dims = n => n <= 3 ? [220, 150, 110] : n <= 8 ? [280, 190, 130] : [340, 228, 150];
 /* real-world scale for the basket scene: 5.5 px ≈ 1 cm (the basket is about 42 × 30 × 22 cm, the cashier about 160 cm tall).
-   A pack's height comes from its size label: a 1.5 kg bag stands about 30 cm, 7 kg about 50 cm, a 100 g treat pouch about
+   A pack's height comes from its size label: a 1.5 kg bag stands about 30 cm (the tallest a pack gets here), a 100 g treat pouch about
    12 cm, a 200 ml can about 15 cm; counts (ชิ้น, ซอง, แผ่น) get a box of about 14 cm. */
 const PXCM = 5.5;
 const bdims = n => n <= 3 ? [240, 165, 120] : n <= 8 ? [300, 205, 128] : [360, 245, 136];
 const packCm = (id, si) => { const lb = String(byId(id)?.sizes?.[si]?.[0] || ''), m = lb.match(/([\d.]+)\s*(กก|ก\.|มล|ลิตร)/);
   if (!m) return 14; const v = parseFloat(m[1]), kg = m[2] === 'กก' ? v : m[2] === 'ลิตร' ? v : v / 1000;
-  return Math.max(8, Math.min(58, 26 * Math.cbrt(kg))); };
+  return Math.max(8, Math.min(30, 26 * Math.cbrt(kg))); }; // capped at a 1.5 kg bag: bigger sacks looked oversized beside the basket
 const ANG = { closed: [0, 0], loose: [104, 118], open: [178, 184] }; // [short, long] flap angles
 export function makeBox({ items = [], state = 'loose', taped = false, tag = '', label = null, card = null, basket = false }) {
   // basket: the unpaid cart is a plastic supermarket basket (open top, slotted walls, no handle, no flaps); paying packs it into a taped box
