@@ -134,22 +134,11 @@ function cub(x, y, z, w, d, h, col, o = {}) { // (x,y) = back-left corner, z = b
 const csh = (x, y, z, w, d, k = .45) => `<i class="wh whsh" style="width:${w + 40}px;height:${d + 40}px;transform:translate3d(${x - 20}px,${y - 14}px,${z + .6}px);background:radial-gradient(closest-side,rgba(30,15,0,${k}),rgba(30,15,0,${k * .5}) 60%,transparent)"></i>`;
 const cv = (kind, W, H, R, tr, cls = '') => `<canvas class="wh cv ${cls}" data-cv="${kind}" data-r="${R}" width="${Math.max(2, Math.round(W * R))}" height="${Math.max(2, Math.round(H * R))}" style="width:${W}px;height:${H}px;transform:${tr}"></canvas>`;
 const PAINT = {
-  wall(c, W, H, x0) { c.fillStyle = '#D99E33'; c.fillRect(0, 0, W, H); c.fillStyle = '#E9AE3E'; for (let x = 14; x < W; x += 28) c.fillRect(x, 0, 14, H);
-    for (let x = 635; x < W; x += 630) glow(c, x, H * .3, 260, 300, 'rgba(255,246,210,.5)');
-    const g = c.createLinearGradient(0, H * .55, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
+  // plain back wall: one soft warm tone, a gentle light from above, no pattern
+  plain(c, W, H) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#F3E9D8'); g.addColorStop(.75, '#EADCC4'); g.addColorStop(1, '#DCCBAE'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
   floor(c, W, H) { c.fillStyle = '#8F8473'; c.fillRect(0, 0, W, H); for (let x = 315; x < W; x += 630) glow(c, x, H * .45, 330, 380, 'rgba(255,240,200,.3)');
     c.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 238; x < W; x += 240) c.fillRect(x, 0, 2, H);
     const g = c.createLinearGradient(0, 0, 0, H * .6); g.addColorStop(0, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
-  sh(c, W, H) { glow(c, W / 2, H / 2, W / 2, H / 2, 'rgba(0,0,0,.55)', 'rgba(0,0,0,.25)'); },
-  back(c, W, H) { c.fillStyle = '#5A4A3A'; c.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += 230) { const g = c.createLinearGradient(0, y, 0, y + 230); g.addColorStop(0, 'rgba(0,0,0,.65)'); g.addColorStop(6 / 230, 'rgba(0,0,0,.65)'); g.addColorStop(40 / 230, 'rgba(0,0,0,.25)'); g.addColorStop(120 / 230, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.05)'); c.fillStyle = g; c.fillRect(0, y, W, 230); }
-    edge(c, W, H, 2); },
-  deck(c, W, H) { c.fillStyle = '#6C727A'; c.fillRect(0, 0, W, H); c.fillStyle = '#9AA0A8'; for (let x = 0; x < W; x += 14) c.fillRect(x, 0, 3, H); edge(c, W, H, 2); },
-  // shop wall: cream boards, a yellow wainscot, warm light pools under the lamps
-  shop(c, W, H) { c.fillStyle = '#F1E6D2'; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(120,90,50,.08)'; for (let x = 0; x < W; x += 46) c.fillRect(x, 0, 2, H * .9);
-    c.fillStyle = '#F1CD7E'; c.fillRect(0, H * .9, W, H * .1); c.fillStyle = '#000'; c.fillRect(0, H * .9, W, 5);
-    for (let x = 300; x < W; x += 600) glow(c, x, H * .12, 300, 420, 'rgba(255,236,170,.6)');
-    const g = c.createLinearGradient(0, H * .6, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.18)'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
   // the cashier counter top: long warm planks with grain, darker seams, a soft light pool in the middle
   counter(c, W, H) { c.fillStyle = '#C98B4E'; c.fillRect(0, 0, W, H); let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let y = 0; y < H; y += 96) { c.fillStyle = `rgba(${rnd() < .5 ? '255,230,190' : '90,50,20'},${(.04 + rnd() * .08).toFixed(3)})`; c.fillRect(0, y, W, 96);
@@ -164,20 +153,6 @@ function glow(c, x, y, rx, ry, col, mid) { c.save(); c.translate(x, y); c.scale(
 function edge(c, W, H, b) { c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = Math.min(b, 1.5); c.strokeRect(b / 2, b / 2, W - b, H - b); }
 function paintCv(root) { root.querySelectorAll('canvas[data-cv]:not([data-done])').forEach(el => { const R = +el.dataset.r, W = parseFloat(el.style.width), H = parseFloat(el.style.height), c = el.getContext('2d'); if (!c) return;
   c.scale(el.width / W, el.height / H); PAINT[el.dataset.cv](c, W, H, 0); el.dataset.done = 1; }); }
-/* the cashier corner: a hanging CASHIER sign, two wall shelves of real packs, a till and a card reader on the counter */
-function cashier(x0, FZ, XS) {
-  // the shop wall stands right behind the counter (y = -470), so it fills the top of the screen behind the title
-  const L = PRODUCTS.length ? PRODUCTS : [], WY = -470, W = XS - x0;
-  let s = cv('shop', W, 1290, .32, `translate3d(${x0}px,${WY}px,${FZ + 1290}px) rotateX(-90deg)`)
-    + `<div class="wh whsign" style="transform:translate3d(-260px,${WY + 4}px,${FZ + 830}px) rotateX(-90deg)"><b class="disp">CASHIER</b><span>จ่ายเงินที่นี่ · PAY HERE</span></div>`;
-  [[150, 0], [380, 7]].forEach(([z, o]) => {
-    s += `<i class="wh whsh whsh--wall" style="width:${W - 40}px;height:90px;transform:translate3d(${x0 + 20}px,${WY + 1}px,${z - 22}px) rotateX(-90deg)"></i>`;
-    s += cub(x0 + 30, WY, z - 26, W - 60, 60, 26, '#C98B4E', { sides: false, front: 'linear-gradient(transparent 70%,rgba(60,30,5,.35)),' });
-    for (let k = 0, x = x0 + 60; x < XS - 120; k++, x += 112) { const p = L[(k + o) % L.length]; if (!p) break;
-      // leaning 10° back: the top rests near the wall, the base sits 40 px out on the plank
-      s += `<img class="wh whp" src="${thumb(p.id)}" alt="" style="transform:translate3d(${x}px,${WY + 19}px,${z + 121}px) rotateX(-80deg)">`; } });
-  return s;
-}
 /* till + card reader stand on the counter (the small counter sign went: from the front the basket hides it, and the wall sign says it), so they live in the boxes' world (the counter would hide them otherwise) */
 function till() {
   const keys = 'repeating-linear-gradient(90deg,transparent 0 6px,rgba(0,0,0,.35) 6px 8px) 18px 38px/96px 54px no-repeat,repeating-linear-gradient(transparent 0 11px,rgba(0,0,0,.35) 11px 13px) 18px 38px/96px 54px no-repeat,linear-gradient(#5A544C,#5A544C) 18px 38px/96px 54px no-repeat,';
@@ -187,41 +162,12 @@ function till() {
     + cub(184, -372, 56, 30, 30, 26, '#F4ECDD', { cls: 'tl' })
     + cub(-210, -330, 0, 52, 72, 22, '#3A3530', { cls: 'tl', top: 'linear-gradient(#1C1916,#1C1916) 50% 22%/70% 30% no-repeat,repeating-linear-gradient(90deg,transparent 0 9px,rgba(255,255,255,.18) 9px 11px) 50% 78%/70% 30% no-repeat,', front: 'linear-gradient(#F1CD7E,#F1CD7E) 50% 50%/70% 40% no-repeat,' });
 }
-const ZS = 250; // zone seam: left = cashier (wood counter, cream shop wall), right = back room with the shelf of paid boxes (packing mat, warehouse wall)
+const ZS = 250; // zone seam: left = cashier (wood counter), right = where the paid boxes stand (packing mat)
+/* the room behind the counter: one plain wall in a soft warm colour and the floor, nothing on it (shelves of packs and signs went: too busy behind the basket) */
 function warehouse(x0, x1) {
-  const FZ = -90, RY = -860, RD = 150, RW = 520, LV = [0, 230, 460], TOP = 690, C = ['#F1CD7E', '#DF9E90', '#90C0DF', '#E9B4CA', '#BDAAE6', '#8BD17C'];
-  let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  const WY = -1520, W = x1 - x0;
-  // back wall + floor (concrete, slab joints, light pools, safety line)
-  const XS = ZS; // left of XS: the cashier; right of it: the shelf of paid boxes
-  let s = cv('shop', XS - x0, 1250, .32, `translate3d(${x0}px,${WY}px,${FZ + 1250}px) rotateX(-90deg)`) + cv('wall', x1 - XS, 1250, .32, `translate3d(${XS}px,${WY}px,${FZ + 1250}px) rotateX(-90deg)`)
-    + cv('floor', W, -420 - WY, .32, `translate3d(${x0}px,${WY}px,${FZ}px)`) + `
-    <i class="wh whline" style="width:${x1 - XS}px;height:22px;transform:translate3d(${XS}px,-470px,${FZ + .5}px)"></i>`;
-  s += cashier(x0, FZ, XS);
-  s += `<div class="wh whsign whsign--o" style="transform:translate3d(${XS + 140}px,${WY + 3}px,${FZ + 1120}px) rotateX(-90deg)"><b class="disp">ORDERS</b><span>ชั้นกล่องที่ชำระแล้ว · กำลังส่ง</span></div>`;
-  for (let x = XS + 120; x + RW < x1 - 40; x += RW + 110) {
-    s += cv('sh', RW + 140, RD + 260, .12, `translate3d(${x - 70}px,${RY - 60}px,${FZ + .6}px)`, 'q0');
-    s += cv('back', RW, TOP + 20, .4, `translate3d(${x}px,${RY + 4}px,${FZ + TOP + 20}px) rotateX(-90deg)`);
-    // decks + orange beams
-    for (const z of [...LV, TOP]) { s += cv('deck', RW, RD, .4, `translate3d(${x}px,${RY}px,${FZ + z + 1}px)`);
-      if (z) s += cub(x, RY + RD - 12, FZ + z - 18, RW, 12, 18, '#DF9E90', { sides: false }); }
-    // items on each level
-    for (const z of LV) { let ix = x + 16;
-      while (ix < x + RW - 70) { const sack = rnd() < .55, c = C[Math.floor(rnd() * C.length)];
-        if (sack) { const w = 74 + rnd() * 16, h = 150 + rnd() * 40, d = 64;
-          if (ix + w > x + RW - 12) break;
-          s += cub(ix, RY + RD - d - 18, FZ + z + 1, w, d, h, c, { cls: 'q1', sides: false, noTop: z < 460, front: 'linear-gradient(rgba(255,255,255,.82),rgba(255,255,255,.82)) 50% 64%/58% 24% no-repeat,linear-gradient(transparent 12%,rgba(0,0,0,.28) 12% 20%,transparent 20%),' }); ix += w + 10; }
-        else { const w = 110 + rnd() * 40, h = 70 + rnd() * 40, d = 104;
-          if (ix + w > x + RW - 12) break;
-          s += cub(ix, RY + RD - d - 16, FZ + z + 1, w, d, h, '#D7A263', { cls: 'q1', sides: false, top: 'linear-gradient(90deg,transparent 42%,#F1CD7E 42% 58%,transparent 58%),', front: 'linear-gradient(#fff,#fff) 78% 70%/26% 26% no-repeat,' });
-          if (rnd() < .5) s += cub(ix + 10, RY + RD - d - 6, FZ + z + 1 + h, w - 20, d - 20, 56, '#D7A263', { cls: 'q0', sides: false, top: 'linear-gradient(90deg,transparent 42%,#F1CD7E 42% 58%,transparent 58%),' });
-          ix += w + 10; } } }
-    // two big cartons on top
-    s += cub(x + 30, RY + 20, FZ + TOP + 1, 200, 120, 110, '#D7A263', { cls: 'q0', top: 'linear-gradient(transparent 42%,#F1CD7E 42% 58%,transparent 58%),' }) + cub(x + 280, RY + 26, FZ + TOP + 1, 180, 110, 90, '#C99757', { cls: 'q0' });
-    // blue uprights (front pair full, back pair front face only)
-    for (const ux of [x - 14, x + RW]) { s += cub(ux, RY + RD - 14, FZ, 14, 14, TOP + 30, '#2F5DA8', { noTop: true }); s += cub(ux, RY, FZ, 14, 14, TOP + 30, '#2F5DA8', { sides: false, noTop: true }); }
-  }
-  return s;
+  // the wall and floor run well past both ends so no dark gap shows at the screen edges
+  const FZ = -90, WY = -1520, M = 2400, W = x1 - x0 + 2 * M;
+  return cv('plain', W, 1600, .1, `translate3d(${x0 - M}px,${WY}px,${FZ + 1600}px) rotateX(-90deg)`) + cv('floor', W, -420 - WY, .2, `translate3d(${x0 - M}px,${WY}px,${FZ}px)`);
 }
 
 /* ================= CART PAGE ================= */
