@@ -15,6 +15,7 @@ import { sfx, hush } from './sfx.js';
 import { addrs, defAddr, saveAddr, LABELS, short } from './addr.js';
 import { cloud, rpc } from './spinStore.js';
 import { LINE_OA } from './spinConfig.js';
+import { CASHIER_SVG } from './cashier.js';
 
 /* ---------- orders ---------- */
 const okey = () => 'aap-orders-' + (me()?.id || me()?.phone || 'guest');
@@ -48,10 +49,10 @@ const CUTTER = '<svg viewBox="0 0 120 30" aria-hidden="true"><path d="M92 9 L118
 const dims = n => n <= 3 ? [220, 150, 110] : n <= 8 ? [280, 190, 130] : [340, 228, 150];
 const ANG = { closed: [0, 0], loose: [104, 118], open: [178, 184] }; // [short, long] flap angles
 export function makeBox({ items = [], state = 'loose', taped = false, tag = '', label = null, card = null, basket = false }) {
-  // basket: the unpaid cart is a woven shopping basket (open top, handle, no flaps); paying packs it into a taped box
+  // basket: the unpaid cart is a plastic supermarket basket (open top, slotted walls, no handle, no flaps); paying packs it into a taped box
   const [w, d, h0] = dims(units(items) || 1), h = basket ? Math.round(h0 * .72) : h0, fs = Math.min(w, d) * .45, fl = d / 2, tw = Math.max(26, d * .2);
   const el = document.createElement('div'); el.className = basket ? 'bx bx--bk' : 'bx';
-  const TA = 9, tp = Math.round(h * Math.sin(TA * Math.PI / 180)), clip = `clip-path:polygon(0 0,100% 0,calc(100% - ${tp}px) 100%,${tp}px 100%);`, hw = Math.round(w * .6), hh = Math.round(h * 1.1); el.style.setProperty('--h', h + 'px');
+  const TA = 9, tp = Math.round(h * Math.sin(TA * Math.PI / 180)), clip = `clip-path:polygon(0 0,100% 0,calc(100% - ${tp}px) 100%,${tp}px 100%);`; el.style.setProperty('--h', h + 'px');
   const T = (x, y, z, rest = '') => `transform:translate3d(${x}px,${y}px,${z}px) ${rest}`;
   // contents: one pack per unit (max 14), tossed in loose: each pack's spot comes from its own key (product + unit no.),
   // so adding one more never moves the others. Open boxes get bubble wrap lining the walls.
@@ -76,9 +77,8 @@ export function makeBox({ items = [], state = 'loose', taped = false, tag = '', 
     <div class="bx__f bx__w bx__in" style="width:${w}px;height:${h}px;${T(-w / 2, -d / 2, h, 'rotateX(-90deg)')}"></div>`}
     ${basket ? `<div class="bx__f bx__w bx__side" style="width:${d}px;height:${h}px;${clip}${T(w / 2, -d / 2, h, `rotateZ(90deg) rotateX(${-90 + TA}deg)`)}"></div>
     <div class="bx__f bx__w bx__side" style="width:${d}px;height:${h}px;${clip}${T(-w / 2, -d / 2, h, `rotateZ(90deg) rotateX(${-90 - TA}deg)`)}"></div>
-    <div class="bx__f bx__w bx__front" style="width:${w}px;height:${h}px;${clip}${T(-w / 2, d / 2, h, `rotateX(${-90 - TA}deg)`)}"><i class="bx__cloth"></i><div class="bx__bkt"><i class="bx__str"></i>${PAW}<b class="disp">ALLABOUTPET</b><span>${esc(tag || 'ตะกร้า')}</span></div></div>
-    <div class="bx__rim" style="width:${w + 10}px;height:${d + 10}px;${T(-w / 2 - 5, -d / 2 - 5, h + 1)}"></div>
-    <div class="bx__hdl" style="width:${hw}px;height:${hh}px;${T(-hw / 2, 0, h + 3, 'rotateX(90deg)')}"><svg viewBox="0 0 ${hw} ${hh}" aria-hidden="true"><path d="M7 0C7 ${hh * 1.3} ${hw - 7} ${hh * 1.3} ${hw - 7} 0" fill="none" stroke="#000" stroke-width="15"/><path d="M7 0C7 ${hh * 1.3} ${hw - 7} ${hh * 1.3} ${hw - 7} 0" fill="none" stroke="#C68A3A" stroke-width="9"/><path d="M7 0C7 ${hh * 1.3} ${hw - 7} ${hh * 1.3} ${hw - 7} 0" fill="none" stroke="#7a4d18" stroke-width="9" stroke-dasharray="3 5"/><path d="M7 0C7 ${hh * 1.3} ${hw - 7} ${hh * 1.3} ${hw - 7} 0" fill="none" stroke="#F2C77C" stroke-width="2" transform="translate(0 -2)"/></svg></div>`
+    <div class="bx__f bx__w bx__front" style="width:${w}px;height:${h}px;${clip}${T(-w / 2, d / 2, h, `rotateX(${-90 - TA}deg)`)}"><div class="bx__bkt">${PAW}<b class="disp">ALLABOUTPET</b><span>${esc(tag || 'ตะกร้า')}</span></div></div>
+    <div class="bx__rim" style="width:${w + 10}px;height:${d + 10}px;${T(-w / 2 - 5, -d / 2 - 5, h + 1)}"></div>`
     : `<div class="bx__f bx__w bx__side" style="width:${d}px;height:${h}px;${T(w / 2, -d / 2, h, 'rotateZ(90deg) rotateX(-90deg)')}">${PAW}<span>KEEP DRY · เก็บในที่แห้ง</span></div>
     <div class="bx__f bx__w bx__side" style="width:${d}px;height:${h}px;${T(-w / 2, -d / 2, h, 'rotateZ(90deg) rotateX(-90deg)')}">${PAW}<span>KEEP DRY · เก็บในที่แห้ง</span></div>`}
     ${basket ? '' : `<div class="bx__f bx__w bx__front" style="width:${w}px;height:${h}px;${T(-w / 2, d / 2, h, 'rotateX(-90deg)')}">
@@ -123,32 +123,56 @@ function stage(view, world) {
 const mixc = (h, t, k) => { const a = parseInt(h.slice(1), 16), b = parseInt(t.slice(1), 16), c = s => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k); return `rgb(${c(16)},${c(8)},${c(0)})`; };
 function cub(x, y, z, w, d, h, col, o = {}) { // (x,y) = back-left corner, z = base; camera looks from +y
   const f = (cls, W, H, tr, bg) => `<i class="wh ${o.cls || ''} ${cls}" style="width:${W}px;height:${H}px;transform:${tr};background:${bg}"></i>`;
-  let s = o.noTop ? '' : f('t', w, d, `translate3d(${x}px,${y}px,${z + h}px)`, (o.top || '') + mixc(col, '#ffffff', .22));
-  s += f('', w, h, `translate3d(${x}px,${y + d}px,${z + h}px) rotateX(-90deg)`, (o.front || '') + col);
+  const LT = 'linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 9px),', FR = 'linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,0) 6px,rgba(0,0,0,0) 55%,rgba(0,0,0,.24)),';
+  let s = o.noTop ? '' : f('t', w, d, `translate3d(${x}px,${y}px,${z + h}px)`, 'linear-gradient(rgba(0,0,0,.12),rgba(255,255,255,.08) 60%,rgba(255,255,255,.35) calc(100% - 2px),rgba(0,0,0,.1) calc(100% - 2px)),' + (o.top || '') + mixc(col, '#ffffff', .22));
+  s += f('', w, h, `translate3d(${x}px,${y + d}px,${z + h}px) rotateX(-90deg)`, FR + (o.front || '') + col);
   if (o.sides !== false) { const sd = mixc(col, '#000000', .3);
-    s += f('', d, h, `translate3d(${x}px,${y}px,${z + h}px) rotateZ(90deg) rotateX(-90deg)`, sd) + f('', d, h, `translate3d(${x + w}px,${y}px,${z + h}px) rotateZ(90deg) rotateX(-90deg)`, sd); }
+    s += f('', d, h, `translate3d(${x}px,${y}px,${z + h}px) rotateZ(90deg) rotateX(-90deg)`, LT + sd) + f('', d, h, `translate3d(${x + w}px,${y}px,${z + h}px) rotateZ(90deg) rotateX(-90deg)`, LT + sd); }
   return s;
 }
 /* big flat surfaces are canvases at a fixed low resolution: the browser keeps their pixels as-is instead of
    rasterising huge 3D layers at screen density, which ran phones out of graphics memory (faces vanished mid-slide) */
+const csh = (x, y, z, w, d, k = .45) => `<i class="wh whsh" style="width:${w + 40}px;height:${d + 40}px;transform:translate3d(${x - 20}px,${y - 14}px,${z + .6}px);background:radial-gradient(closest-side,rgba(30,15,0,${k}),rgba(30,15,0,${k * .5}) 60%,transparent)"></i>`;
 const cv = (kind, W, H, R, tr, cls = '') => `<canvas class="wh cv ${cls}" data-cv="${kind}" data-r="${R}" width="${Math.max(2, Math.round(W * R))}" height="${Math.max(2, Math.round(H * R))}" style="width:${W}px;height:${H}px;transform:${tr}"></canvas>`;
 const PAINT = {
-  wall(c, W, H, x0) { c.fillStyle = '#D99E33'; c.fillRect(0, 0, W, H); c.fillStyle = '#E9AE3E'; for (let x = 14; x < W; x += 28) c.fillRect(x, 0, 14, H);
-    for (let x = 635; x < W; x += 630) glow(c, x, H * .3, 260, 300, 'rgba(255,246,210,.5)');
-    const g = c.createLinearGradient(0, H * .55, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
+  // plain back wall: one soft warm tone, a gentle light from above, no pattern
+  // shelving wall full of packs: soft back boards, light wood shelves, the shop's real packs drawn on as they load
+  /* shelving wall full of packs, laid out like a real shop shelf: each product stands in a group of 3 facings, every pack's
+     base sits on the shelf (the transparent margin around each picture is trimmed first), the shelf's front lip covers
+     the bottoms, and a price strip runs along the lip */
+  shelves(c, W, H) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#EFE3CE'); g.addColorStop(1, '#E0D0B4'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const ROW = 270, PH = 160, LIP = 26, BAY = 620, rows = []; for (let y = H - 30; y - PH > 20; y -= ROW) rows.push(y);
+    const lip = () => rows.forEach(y => { c.fillStyle = '#C99A62'; c.fillRect(0, y - 4, W, LIP); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(0, y - 4, W, 3);
+      c.fillStyle = 'rgba(70,40,10,.4)'; c.fillRect(0, y + LIP - 6, W, 2); const sg = c.createLinearGradient(0, y + LIP - 4, 0, y + LIP + 50); sg.addColorStop(0, 'rgba(70,45,15,.3)'); sg.addColorStop(1, 'rgba(70,45,15,0)'); c.fillStyle = sg; c.fillRect(0, y + LIP - 4, W, 54); });
+    const uprights = () => { for (let x = 0; x < W; x += BAY) { c.fillStyle = '#BFA380'; c.fillRect(x, 0, 12, H); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(x, 0, 3, H); } };
+    // the back of each shelf: a darker band where the packs stand, so they read as standing in a cubby, not stuck on the wall
+    rows.forEach(y => { const bg = c.createLinearGradient(0, y - PH - 40, 0, y); bg.addColorStop(0, 'rgba(90,60,25,0)'); bg.addColorStop(1, 'rgba(90,60,25,.16)'); c.fillStyle = bg; c.fillRect(0, y - PH - 40, W, PH + 40); });
+    uprights(); lip();
+    const L = PRODUCTS.filter(p => !p.hidden); if (!L.length) return;
+    const imgs = L.map(p => { const im = new Image(); im.src = thumb(p.id); return im; });
+    const trim = im => { const w = im.naturalWidth, h = im.naturalHeight, t = document.createElement('canvas'); t.width = w; t.height = h; const x = t.getContext('2d'); x.drawImage(im, 0, 0);
+      const d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = 0, y1 = 0;
+      for (let y = 0; y < h; y += 2) for (let xx = 0; xx < w; xx += 2) if (d[(y * w + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      return x1 > x0 ? [x0, y0, x1 - x0 + 2, y1 - y0 + 2] : [0, 0, w, h]; };
+    const draw = () => { const ok = imgs.map(im => im.naturalWidth ? [im, trim(im)] : null).filter(Boolean); if (!ok.length) return;
+      c.fillStyle = g; c.fillRect(0, 0, W, H); rows.forEach(y => { const bg = c.createLinearGradient(0, y - PH - 40, 0, y); bg.addColorStop(0, 'rgba(90,60,25,0)'); bg.addColorStop(1, 'rgba(90,60,25,.16)'); c.fillStyle = bg; c.fillRect(0, y - PH - 40, W, PH + 40); });
+      uprights();
+      rows.forEach((y, ri) => { let k = ri * 2;
+        for (let bx = 0; bx < W; bx += BAY) { let x = bx + 20;
+          while (true) { const [im, [sx, sy, sw, sh]] = ok[k % ok.length], h = PH, w = h * sw / sh;
+            if (x + 3 * (w + 3) > bx + BAY - 8) break;
+            for (let f = 0; f < 3; f++) { const fx = x + f * (w + 3);
+              c.fillStyle = 'rgba(60,35,10,.28)'; c.beginPath(); c.ellipse(fx + w / 2, y + 2, w * .52, 7, 0, 0, Math.PI * 2); c.fill(); // contact shadow on the shelf
+              c.drawImage(im, sx, sy, sw, sh, fx, y + 10 - h, w, h); }
+            k++; x += 3 * (w + 3) + 14; } } });
+      lip();
+      // price strips on the lip, one under each group
+      rows.forEach(y => { for (let bx = 0; bx < W; bx += BAY) for (let x = bx + 40; x < bx + BAY - 60; x += 150) { c.fillStyle = '#FFFCF4'; c.fillRect(x, y + 2, 44, 14); c.fillStyle = '#E34B2E'; c.fillRect(x, y + 2, 10, 14); } }); };
+    let left = imgs.length; imgs.forEach(im => { const done = () => { if (--left === 0) draw(); }; if (im.complete) done(); else { im.onload = done; im.onerror = done; } }); },
+  plain(c, W, H) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#F3E9D8'); g.addColorStop(.75, '#EADCC4'); g.addColorStop(1, '#DCCBAE'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
   floor(c, W, H) { c.fillStyle = '#8F8473'; c.fillRect(0, 0, W, H); for (let x = 315; x < W; x += 630) glow(c, x, H * .45, 330, 380, 'rgba(255,240,200,.3)');
     c.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 238; x < W; x += 240) c.fillRect(x, 0, 2, H);
     const g = c.createLinearGradient(0, 0, 0, H * .6); g.addColorStop(0, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
-  sh(c, W, H) { glow(c, W / 2, H / 2, W / 2, H / 2, 'rgba(0,0,0,.55)', 'rgba(0,0,0,.25)'); },
-  back(c, W, H) { c.fillStyle = '#5A4A3A'; c.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += 230) { const g = c.createLinearGradient(0, y, 0, y + 230); g.addColorStop(0, 'rgba(0,0,0,.65)'); g.addColorStop(6 / 230, 'rgba(0,0,0,.65)'); g.addColorStop(40 / 230, 'rgba(0,0,0,.25)'); g.addColorStop(120 / 230, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.05)'); c.fillStyle = g; c.fillRect(0, y, W, 230); }
-    edge(c, W, H, 2); },
-  deck(c, W, H) { c.fillStyle = '#6C727A'; c.fillRect(0, 0, W, H); c.fillStyle = '#9AA0A8'; for (let x = 0; x < W; x += 14) c.fillRect(x, 0, 3, H); edge(c, W, H, 2); },
-  // shop wall: cream boards, a yellow wainscot, warm light pools under the lamps
-  shop(c, W, H) { c.fillStyle = '#F1E6D2'; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(120,90,50,.08)'; for (let x = 0; x < W; x += 46) c.fillRect(x, 0, 2, H * .9);
-    c.fillStyle = '#F1CD7E'; c.fillRect(0, H * .9, W, H * .1); c.fillStyle = '#000'; c.fillRect(0, H * .9, W, 5);
-    for (let x = 300; x < W; x += 600) glow(c, x, H * .12, 300, 420, 'rgba(255,236,170,.6)');
-    const g = c.createLinearGradient(0, H * .6, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.18)'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
   // the cashier counter top: long warm planks with grain, darker seams, a soft light pool in the middle
   counter(c, W, H) { c.fillStyle = '#C98B4E'; c.fillRect(0, 0, W, H); let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let y = 0; y < H; y += 96) { c.fillStyle = `rgba(${rnd() < .5 ? '255,230,190' : '90,50,20'},${(.04 + rnd() * .08).toFixed(3)})`; c.fillRect(0, y, W, 96);
@@ -163,60 +187,26 @@ function glow(c, x, y, rx, ry, col, mid) { c.save(); c.translate(x, y); c.scale(
 function edge(c, W, H, b) { c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = Math.min(b, 1.5); c.strokeRect(b / 2, b / 2, W - b, H - b); }
 function paintCv(root) { root.querySelectorAll('canvas[data-cv]:not([data-done])').forEach(el => { const R = +el.dataset.r, W = parseFloat(el.style.width), H = parseFloat(el.style.height), c = el.getContext('2d'); if (!c) return;
   c.scale(el.width / W, el.height / H); PAINT[el.dataset.cv](c, W, H, 0); el.dataset.done = 1; }); }
-/* the cashier corner: a hanging CASHIER sign, two wall shelves of real packs, a till and a card reader on the counter */
-function cashier(x0, FZ, XS) {
-  // the shop wall stands right behind the counter (y = -470), so it fills the top of the screen behind the title
-  const L = PRODUCTS.length ? PRODUCTS : [], WY = -470, W = XS - x0;
-  let s = cv('shop', W, 1290, .32, `translate3d(${x0}px,${WY}px,${FZ + 1290}px) rotateX(-90deg)`)
-    + `<div class="wh whsign" style="transform:translate3d(-260px,${WY + 4}px,${FZ + 830}px) rotateX(-90deg)"><b class="disp">CASHIER</b><span>จ่ายเงินที่นี่ · PAY HERE</span></div>`;
-  [[150, 0], [380, 7]].forEach(([z, o]) => {
-    s += cub(x0 + 30, WY, z - 22, W - 60, 56, 22, '#C98B4E', { sides: false });
-    for (let k = 0, x = x0 + 60; x < XS - 120; k++, x += 112) { const p = L[(k + o) % L.length]; if (!p) break;
-      s += `<img class="wh whp" src="${thumb(p.id)}" alt="" style="transform:translate3d(${x}px,${WY + 26}px,${z + 123}px) rotateX(-90deg)">`; } });
-  return s;
-}
 /* till + card reader stand on the counter (the small counter sign went: from the front the basket hides it, and the wall sign says it), so they live in the boxes' world (the counter would hide them otherwise) */
 function till() {
-  return cub(70, -400, 0, 150, 110, 56, '#2E2A26', { front: 'linear-gradient(transparent 58%,#000 58% 62%,transparent 62%),' })
-    + cub(96, -392, 56, 100, 18, 70, '#3A3530', { front: 'linear-gradient(#9FE07C,#9FE07C) 50% 40%/76% 46% no-repeat,' })
-    + cub(184, -372, 56, 30, 30, 26, '#F4ECDD')
-    + cub(-210, -330, 0, 52, 72, 22, '#3A3530', { front: 'linear-gradient(#F1CD7E,#F1CD7E) 50% 50%/70% 40% no-repeat,' });
+  const keys = 'repeating-linear-gradient(90deg,transparent 0 6px,rgba(0,0,0,.35) 6px 8px) 18px 38px/96px 54px no-repeat,repeating-linear-gradient(transparent 0 11px,rgba(0,0,0,.35) 11px 13px) 18px 38px/96px 54px no-repeat,linear-gradient(#5A544C,#5A544C) 18px 38px/96px 54px no-repeat,';
+  return csh(70, -400, 0, 150, 110) + csh(-210, -330, 0, 52, 72, .35)
+    + cub(70, -400, 0, 150, 110, 56, '#2E2A26', { cls: 'tl', top: keys, front: 'linear-gradient(transparent 58%,rgba(0,0,0,.6) 58% 61%,rgba(255,255,255,.12) 61% 63%,transparent 63%),linear-gradient(#8A8178,#8A8178) 82% 30%/10% 8% no-repeat,' })
+    + cub(96, -392, 56, 100, 18, 70, '#3A3530', { cls: 'tl', front: 'linear-gradient(155deg,rgba(255,255,255,.45),rgba(255,255,255,0) 40%) 50% 40%/76% 46% no-repeat,radial-gradient(ellipse at 50% 40%,#BDF0A0,#7FC95C) 50% 40%/76% 46% no-repeat,linear-gradient(#1C1916,#1C1916) 50% 40%/84% 58% no-repeat,' })
+    + cub(184, -372, 56, 30, 30, 26, '#F4ECDD', { cls: 'tl' })
+    + cub(-210, -330, 0, 52, 72, 22, '#3A3530', { cls: 'tl', top: 'linear-gradient(#1C1916,#1C1916) 50% 22%/70% 30% no-repeat,repeating-linear-gradient(90deg,transparent 0 9px,rgba(255,255,255,.18) 9px 11px) 50% 78%/70% 30% no-repeat,', front: 'linear-gradient(#F1CD7E,#F1CD7E) 50% 50%/70% 40% no-repeat,' });
 }
-const ZS = 250; // zone seam: left = cashier (wood counter, cream shop wall), right = back room with the shelf of paid boxes (packing mat, warehouse wall)
+const CZ = 300, CK = .6; // top of the cashier picture and its scale (the picture is 400 × 600)
+const ZS = 250; // zone seam: left = cashier (wood counter), right = where the paid boxes stand (packing mat)
+/* the room behind the counter: a wall of shelves full of packs, the cashier standing behind the counter, a plain wall above */
 function warehouse(x0, x1) {
-  const FZ = -90, RY = -860, RD = 150, RW = 520, LV = [0, 230, 460], TOP = 690, C = ['#F1CD7E', '#DF9E90', '#90C0DF', '#E9B4CA', '#BDAAE6', '#8BD17C'];
-  let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  const WY = -1520, W = x1 - x0;
-  // back wall + floor (concrete, slab joints, light pools, safety line)
-  const XS = ZS; // left of XS: the cashier; right of it: the shelf of paid boxes
-  let s = cv('shop', XS - x0, 1250, .32, `translate3d(${x0}px,${WY}px,${FZ + 1250}px) rotateX(-90deg)`) + cv('wall', x1 - XS, 1250, .32, `translate3d(${XS}px,${WY}px,${FZ + 1250}px) rotateX(-90deg)`)
-    + cv('floor', W, -420 - WY, .32, `translate3d(${x0}px,${WY}px,${FZ}px)`) + `
-    <i class="wh whline" style="width:${x1 - XS}px;height:22px;transform:translate3d(${XS}px,-470px,${FZ + .5}px)"></i>`;
-  s += cashier(x0, FZ, XS);
-  s += `<div class="wh whsign whsign--o" style="transform:translate3d(${XS + 140}px,${WY + 3}px,${FZ + 1120}px) rotateX(-90deg)"><b class="disp">ORDERS</b><span>ชั้นกล่องที่ชำระแล้ว · กำลังส่ง</span></div>`;
-  for (let x = XS + 120; x + RW < x1 - 40; x += RW + 110) {
-    s += cv('sh', RW + 140, RD + 260, .12, `translate3d(${x - 70}px,${RY - 60}px,${FZ + .6}px)`, 'q0');
-    s += cv('back', RW, TOP + 20, .4, `translate3d(${x}px,${RY + 4}px,${FZ + TOP + 20}px) rotateX(-90deg)`);
-    // decks + orange beams
-    for (const z of [...LV, TOP]) { s += cv('deck', RW, RD, .4, `translate3d(${x}px,${RY}px,${FZ + z + 1}px)`);
-      if (z) s += cub(x, RY + RD - 12, FZ + z - 18, RW, 12, 18, '#DF9E90', { sides: false }); }
-    // items on each level
-    for (const z of LV) { let ix = x + 16;
-      while (ix < x + RW - 70) { const sack = rnd() < .55, c = C[Math.floor(rnd() * C.length)];
-        if (sack) { const w = 74 + rnd() * 16, h = 150 + rnd() * 40, d = 64;
-          if (ix + w > x + RW - 12) break;
-          s += cub(ix, RY + RD - d - 18, FZ + z + 1, w, d, h, c, { cls: 'q1', sides: false, noTop: z < 460, front: 'linear-gradient(rgba(255,255,255,.82),rgba(255,255,255,.82)) 50% 64%/58% 24% no-repeat,linear-gradient(transparent 12%,rgba(0,0,0,.28) 12% 20%,transparent 20%),' }); ix += w + 10; }
-        else { const w = 110 + rnd() * 40, h = 70 + rnd() * 40, d = 104;
-          if (ix + w > x + RW - 12) break;
-          s += cub(ix, RY + RD - d - 16, FZ + z + 1, w, d, h, '#D7A263', { cls: 'q1', sides: false, top: 'linear-gradient(90deg,transparent 42%,#F1CD7E 42% 58%,transparent 58%),', front: 'linear-gradient(#fff,#fff) 78% 70%/26% 26% no-repeat,' });
-          if (rnd() < .5) s += cub(ix + 10, RY + RD - d - 6, FZ + z + 1 + h, w - 20, d - 20, 56, '#D7A263', { cls: 'q0', sides: false, top: 'linear-gradient(90deg,transparent 42%,#F1CD7E 42% 58%,transparent 58%),' });
-          ix += w + 10; } } }
-    // two big cartons on top
-    s += cub(x + 30, RY + 20, FZ + TOP + 1, 200, 120, 110, '#D7A263', { cls: 'q0', top: 'linear-gradient(transparent 42%,#F1CD7E 42% 58%,transparent 58%),' }) + cub(x + 280, RY + 26, FZ + TOP + 1, 180, 110, 90, '#C99757', { cls: 'q0' });
-    // blue uprights (front pair full, back pair front face only)
-    for (const ux of [x - 14, x + RW]) { s += cub(ux, RY + RD - 14, FZ, 14, 14, TOP + 30, '#2F5DA8', { noTop: true }); s += cub(ux, RY, FZ, 14, 14, TOP + 30, '#2F5DA8', { sides: false, noTop: true }); }
-  }
-  return s;
+  // the wall and floor run well past both ends so no dark gap shows at the screen edges
+  const FZ = -90, WY = -1520, M = 2400, W = x1 - x0 + 2 * M;
+  const SY = -1060, SH = 1180; // shelving: closer than the wall, tall enough to fill the view behind the cashier
+  return cv('plain', W, 1600, .1, `translate3d(${x0 - M}px,${WY}px,${FZ + 1600}px) rotateX(-90deg)`) + cv('floor', W, -420 - WY, .2, `translate3d(${x0 - M}px,${WY}px,${FZ}px)`)
+    + cv('shelves', W, SH, .34, `translate3d(${x0 - M}px,${SY}px,${FZ + SH}px) rotateX(-90deg)`)
+    // she stands just behind the counter, right behind the basket; the counter top hides her below the waist
+    + `<div class="bxcs" style="transform:translate3d(${-200 * CK}px,-560px,${CZ}px) rotateX(-90deg) scale(${CK})">${CASHIER_SVG}</div>`;
 }
 
 /* ================= CART PAGE ================= */
@@ -432,7 +422,9 @@ export function mountCart(app) {
       else cancelOrder(); return; }
     if (e.target.id === 'bxAgain') { const o = boxes[focus].o; o.items.forEach(i => byId(i.id) && addToCart(i.id, i.s, i.q)); toast('ใส่ของจากออเดอร์นี้ลงตะกร้าแล้ว'); close(); }
   });
-  const off = onCart(() => { build(); pose(); kick(); });
+  const cs = () => $('#bxWh .bxcs'); let csT = 0;
+  const hop = () => { const e = cs(); if (!e || RM) return; e.classList.remove('talk'); void e.offsetWidth; e.classList.add('talk'); clearTimeout(csT); csT = setTimeout(() => e.classList.remove('talk'), 1300); };
+  const off = onCart(() => { build(); pose(); kick(); hop(); });
 
   // drag / swipe / wheel-x to slide along the table; tap a box to open it
   let drag = null;

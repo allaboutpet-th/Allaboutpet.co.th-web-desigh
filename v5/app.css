@@ -1848,19 +1848,23 @@ body.ro-promos #cdAdd,body.ro-promos [data-cedit],body.ro-promos .pcl__ft .sw,bo
   transform:translateY(calc(100% + 40px));transition:transform .5s var(--spring);--bk:#E9B04A}
 @media print{.sd{display:none}}
 
-/* ---------- cart basket: tapered woven wicker, rope rim, wicker handle, gingham liner (same 3D rig as the boxes) ---------- */
+/* ---------- cart basket: a plastic supermarket basket, slotted walls you can see the packs through, thick moulded rim, no handle ---------- */
 .bx--bk .bx__fl,.bx--bk .bx__tape,.bx--bk .bx__tend,.bx--bk .bx__lbl{display:none}
-.bx--bk .bx__w{border:0;background:linear-gradient(rgba(255,235,190,.18),rgba(40,20,0,.28)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='14'%3E%3Crect width='22' height='14' fill='%23B9802F'/%3E%3Cpath d='M0 3.5h11M11 10.5h11' stroke='%23EDBE6E' stroke-width='5.4'/%3E%3Cpath d='M11 3.5h11M0 10.5h11' stroke='%23A36C26' stroke-width='5.4'/%3E%3Cpath d='M0 1h22M0 8h22' stroke='%23FFE2A6' stroke-width='.9' opacity='.7'/%3E%3Cpath d='M0 6.2h22M0 13.2h22' stroke='%234a2c0c' stroke-width='1.1'/%3E%3Cpath d='M11 0v14M.6 0v14' stroke='%233a2208' stroke-width='1.8'/%3E%3C/svg%3E") 0 0/22px 14px}
-.bx--bk .bx__side{filter:brightness(.82)}
-.bx--bk .bx__in{filter:brightness(.62)}
-.bx--bk .bx__bot{border:2px solid #000;background:repeating-linear-gradient(0deg,rgba(227,75,46,.5) 0 10px,transparent 10px 20px),repeating-linear-gradient(90deg,rgba(227,75,46,.5) 0 10px,transparent 10px 20px),#FFF6E8}
-.bx--bk .bx__bot span{color:rgba(120,30,10,.35)}
-.bx__rim{border:10px solid transparent;border-image:repeating-linear-gradient(45deg,#E2AE5E 0 5px,#9A6424 5px 8px,#C88E3E 8px 12px) 10;box-shadow:0 0 0 2px #000,inset 0 0 0 2px #000;pointer-events:none}
-.bx__hdl{pointer-events:none}.bx__hdl svg{display:block;width:100%;height:100%;overflow:visible}
-.bx--bk .bx__front{display:grid;place-items:center;padding:0;overflow:visible}
-.bx__cloth{position:absolute;left:7%;top:-2px;width:26%;height:46%;background:repeating-linear-gradient(0deg,rgba(227,75,46,.5) 0 10px,transparent 10px 20px),repeating-linear-gradient(90deg,rgba(227,75,46,.5) 0 10px,transparent 10px 20px),#FFF6E8;clip-path:polygon(0 0,100% 0,34% 100%);filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+.bx--bk{--bk:#D93A2B;--bkd:#A8261B;--bkl:#F0604E}
+.bx--bk .bx__w{border:0;
+  background:linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,0) 30%,rgba(0,0,0,0) 70%,rgba(0,0,0,.22)),
+    linear-gradient(var(--bkl),var(--bk) 4px) 0 0/100% 12% no-repeat,
+    linear-gradient(var(--bk),var(--bk)) 0 100%/100% 30% no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='20'%3E%3Cpath fill='%23D93A2B' fill-rule='evenodd' d='M0 0h26v20H0zM5 4h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'/%3E%3Cpath fill='none' stroke='%23F0604E' stroke-width='1' d='M4 16.5h18'/%3E%3C/svg%3E") 0 12%/26px 20px repeat-x,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='20'%3E%3Cpath fill='%23D93A2B' fill-rule='evenodd' d='M0 0h26v20H0zM5 4h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'/%3E%3Cpath fill='none' stroke='%23F0604E' stroke-width='1' d='M4 16.5h18'/%3E%3C/svg%3E") 0 12%/26px 20px repeat}
+.bx--bk .bx__side{filter:brightness(.8)}
+.bx--bk .bx__in{filter:brightness(.6)}
+.bx--bk .bx__bot{border:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 3px,transparent 3px 22px),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 3px,transparent 3px 22px),var(--bkd)}
+.bx--bk .bx__bot span{color:rgba(255,255,255,.4)}
+.bx__rim{border:9px solid var(--bk,#D93A2B);border-radius:10px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 2px 0 var(--bkd,#A8261B),0 8px 12px rgba(40,10,0,.25);pointer-events:none}
+.bx--bk .bx__front{display:flex;align-items:flex-end;justify-content:center;padding:0 0 4%;overflow:visible}
 .bx__bkt{position:relative;display:flex;align-items:center;gap:.4em;background:#FFFCF6;border:2px solid #000;padding:.3em .6em;font-size:calc(var(--h) * .11);line-height:1;rotate:-4deg;margin-top:12%;box-shadow:3px 3px 0 rgba(0,0,0,.35)}
-.bx__str{position:absolute;left:50%;bottom:100%;width:2px;height:2.2em;background:#3a2208;rotate:18deg;transform-origin:50% 100%}
+.bx--bk .bx__bkt{rotate:0deg;margin:0;border:0;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);font-size:calc(var(--h) * .09)}
 .bx__bkt .bx__paw{width:1.5em;height:1.5em;mix-blend-mode:multiply}
 .bx__bkt b{font-size:1.15em;font-weight:400;letter-spacing:.03em}
 .bx__bkt span{font:800 .8em/1 var(--th);background:var(--flav);border:2px solid #000;padding:.2em .45em}
@@ -3248,3 +3252,26 @@ html.cop-on{overflow:hidden}
   .co--pop{padding:14px 12px 110px}
 }
 @media (prefers-reduced-motion:reduce){.cop__bg,.cop__win{transition:none}}
+/* cart scene: solid-looking props (lit faces, soft contact shadows, no cut-out outlines) */
+.bxt .wh{border:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+.bxt .wh.tl{border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18)}
+.bxt .whsh{border:0;box-shadow:none;pointer-events:none}
+.bxt .whsh--wall{background:linear-gradient(rgba(60,35,10,.32),rgba(60,35,10,0))}
+.bxt .whp{box-shadow:none;filter:drop-shadow(0 10px 6px rgba(60,35,10,.28)) drop-shadow(0 2px 1px rgba(0,0,0,.25))}
+.bxt .whsign{box-shadow:0 18px 34px rgba(0,0,0,.3),inset 0 2px 0 rgba(255,255,255,.12)}
+/* basket: warm brown outlines instead of black ink, a little sheen on the rim and handle */
+.bxt .bx__f,.bxt .bx__fl{border-color:rgba(60,35,10,.35)}
+/* cart scene: the cashier, a flat cut-out that breathes, blinks, and hops with a smile when the cart changes */
+.bxcs{position:absolute;left:0;top:0;width:400px;height:600px;transform-origin:0 0;pointer-events:none}
+.bxcs .cs{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 12px 10px rgba(60,35,10,.25))}
+.cs__all{transform-origin:200px 600px;animation:csBreath 3.6s ease-in-out infinite}
+.cs__ec,.cs__m2{opacity:0}
+.cs__eo{animation:csBlinkO 4.6s infinite}.cs__ec{animation:csBlinkC 4.6s infinite}
+.bxcs.talk .cs__all{animation:csHop .5s cubic-bezier(.3,0,.3,1) 2}
+.bxcs.talk .cs__m1{opacity:0}.bxcs.talk .cs__m2{opacity:1}
+@keyframes csBreath{50%{transform:translateY(5px) scaleY(.99)}}
+@keyframes csHop{0%,100%{transform:none}40%{transform:translateY(-22px) rotate(-1.5deg)}70%{transform:translateY(3px)}}
+@keyframes csBlinkO{0%,93%,100%{opacity:1}95%,97%{opacity:0}}
+@keyframes csBlinkC{0%,93%,100%{opacity:0}95%,97%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.cs__all,.cs__eo,.cs__ec{animation:none}}
+@media (max-width:760px){.bxcs{translate:150px 0}}
