@@ -16,6 +16,7 @@ import { addrs, defAddr, saveAddr, LABELS, short } from './addr.js';
 import { cloud, rpc } from './spinStore.js';
 import { LINE_OA } from './spinConfig.js';
 import { CASHIER_SVG } from './cashier.js';
+import qrcode from './vendor/qrcode.js';
 
 /* ---------- orders ---------- */
 const okey = () => 'aap-orders-' + (me()?.id || me()?.phone || 'guest');
@@ -581,6 +582,7 @@ function mountCheckout(app) {
       if (how === 'home' && $('#cKeep').checked) saveAddr({ label: lab, name: c.name, phone: c.phone, addr: c.addr, zip: c.zip });
       const o = { ...c, no: r.no, key: r.key, fb: r.fb, cloud: r.status, st: CLOUD_ST[r.status], at: Date.now(), items: it.map(i => ({ ...i })), sub: r.sub, disc: 0, ship: r.ship, total: r.total, code: '' };
       saveOrders([o, ...orders()]); clearCart(); noWipe = true; sfx('register');
+      try { sessionStorage.setItem('aap-linepay', o.no); } catch {}
       location.hash = 'order-' + o.no;
     } catch (er) {
       paying = false; btns.forEach(b => b.disabled = false); $('#coPay').textContent = label; sfx('error');
@@ -657,7 +659,7 @@ function mountCloudDone(app, o) {
       <div class="dn__txt"><p class="co__k disp">ORDER #${esc(o.no)}</p>
         <h1 class="dn__h disp">${st === 'cancelled' ? 'CANCELLED' : wait || st === 'slip-check' ? 'ALMOST!' : 'THANK YOU!'}</h1>
         <p class="dn__s" role="status">${{ 'awaiting-payment': `ออเดอร์ถูกสร้างแล้ว เหลือขั้นตอนเดียว: ชำระ <b>${baht(o.total)}</b> ผ่าน LINE`, 'slip-check': 'ได้รับสลิปแล้ว ร้านกำลังตรวจสอบยอดให้', cod: o.how === 'pick' ? `จ่าย ${baht(o.total)} ตอนมารับ` : `เตรียมเงิน ${baht(o.total)} ตอนรับของ`, paid: `ชำระ ${baht(o.total)} เรียบร้อย ร้านกำลังเตรียมของ`, shipped: o.how === 'pick' ? 'ของพร้อมให้มารับที่ร้านแล้ว' : 'ร้านส่งของออกไปแล้ว', done: 'ออเดอร์นี้เสร็จสมบูรณ์', cancelled: 'ออเดอร์นี้ถูกยกเลิก' }[st] || ''}</p>
-        ${wait ? `<a class="dn__line" href="${payLink(o)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9c1.4-1.6 2.1-3.2 2.1-4.9C22 6.6 17.5 3 12 3z" fill="currentColor"/></svg>ชำระผ่าน LINE ${baht(o.total)}</a>
+        ${wait ? `<a class="dn__line" href="${payLink(o)}" target="_blank" rel="noopener" data-linepay><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9c1.4-1.6 2.1-3.2 2.1-4.9C22 6.6 17.5 3 12 3z" fill="currentColor"/></svg>ชำระผ่าน LINE ${baht(o.total)}</a>
           ${o.fb ? `<ol class="dn__how"><li>กดปุ่มด้านบน แชท LINE ของร้าน (${esc(LINE_OA.id)}) จะเปิดพร้อมข้อความ "ชำระออเดอร์ ${esc(o.no)}" แล้วกด<b>ส่ง</b></li><li>ตอนนี้ระบบอัตโนมัติไม่พร้อม ร้านจะแจ้งช่องทางโอนยอด ${baht(o.total)} ในแชท</li><li>โอนแล้ว<b>ส่งรูปสลิป</b>ในแชทเดียวกัน ร้านตรวจให้เอง</li></ol>` : `<ol class="dn__how"><li>กดปุ่มด้านบน แชท LINE ของร้าน (${esc(LINE_OA.id)}) จะเปิดพร้อมข้อความ "ชำระออเดอร์ ${esc(o.no)}" แล้วกด<b>ส่ง</b></li><li>ร้านส่ง QR พร้อมเพย์ยอด ${baht(o.total)} กลับมาในแชท</li><li>สแกนจ่ายด้วยแอปธนาคาร แล้ว<b>ส่งรูปสลิป</b>ในแชทเดียวกัน หน้านี้จะเปลี่ยนเป็น "ชำระแล้ว" เอง</li></ol>`}` : ''}
         ${st !== 'cancelled' ? `<ol class="dn__tl"><li class="on">สั่งซื้อแล้ว</li><li class="${n >= 3 || st === 'cod' ? 'on' : ''}">${st === 'cod' ? 'ยืนยันออเดอร์' : 'ชำระเงิน'}</li><li class="${n >= 4 ? 'on' : ''}">${o.how === 'pick' ? 'พร้อมรับที่ร้าน' : 'ส่งของแล้ว'}</li><li class="${n >= 5 ? 'on' : ''}">${o.how === 'pick' ? 'รับของแล้ว' : 'ถึงบ้าน'}</li></ol>` : ''}
         <div class="co__card dn__card"><p><b>${o.how === 'pick' ? 'รับที่' : 'ส่งถึง'}</b> ${esc(o.name)} · ${esc(fmtPhone(o.phone))}</p><p>${esc(o.how === 'pick' ? (s?.th || '') + ' · ร้านแจ้งเมื่อของพร้อม' : o.addr + ' ' + o.zip)}</p>
@@ -670,11 +672,53 @@ function mountCloudDone(app, o) {
     fit = () => { const k = Math.min(v.clientWidth / (g.w * 1.5), v.clientHeight / (g.d * 2.6), 1.6); w.style.transform = `translate(${v.clientWidth / 2}px,${v.clientHeight * .55}px) scale(${k}) rotateX(52deg) rotateZ(-14deg) translate3d(0,0,${-g.h / 2}px)`; };
     fit();
   };
-  let fit = () => {}; const onR = () => fit();
+  let fit = () => {}; const onR = () => fit(); let lp = null;
+  const openPay = () => { if (o.cloud !== 'awaiting-payment' || lp) return; lp = linePay(o, () => { lp = null; app.querySelector('[data-linepay]')?.focus({ preventScroll: true }); }); };
+  app.addEventListener('click', e => { if (e.target.closest('[data-linepay]') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openPay(); } });
   draw(); addEventListener('resize', onR);
+  { let want = ''; try { want = sessionStorage.getItem('aap-linepay'); sessionStorage.removeItem('aap-linepay'); } catch {} if (want === o.no) setTimeout(openPay, RM ? 0 : 350); }
   const poll = setInterval(async () => {
     if (document.hidden || ['done', 'cancelled'].includes(o.cloud)) return;
-    if (await refreshCloudOrders(o.no)) { const n = orders().find(x => x.no === o.no); if (n) { const was = o.cloud; Object.assign(o, n); if (was === 'awaiting-payment' || was === 'slip-check') { if (o.cloud === 'paid') { sfx('paid'); toast('ชำระเงินเรียบร้อย ขอบคุณค่ะ'); } } draw(); } }
+    if (await refreshCloudOrders(o.no)) { const n = orders().find(x => x.no === o.no); if (n) { const was = o.cloud; Object.assign(o, n); if (o.cloud !== 'awaiting-payment') lp?.close(); if (was === 'awaiting-payment' || was === 'slip-check') { if (o.cloud === 'paid') { sfx('paid'); toast('ชำระเงินเรียบร้อย ขอบคุณค่ะ'); } } draw(); } }
   }, 5000);
-  return { v: 'done', destroy() { clearInterval(poll); removeEventListener('resize', onR); } };
+  return { v: 'done', destroy() { lp?.close(true); clearInterval(poll); removeEventListener('resize', onR); } };
+}
+
+/* ---------- pay through LINE: a popup with a button that opens the shop's LINE chat with the order message ready,
+   and a QR of the same link. On a computer the customer scans it with their phone; on a phone it is the way out when
+   the button cannot open the LINE app (save a screenshot, then LINE > scan QR > pick the picture). Drawn here from the
+   link, nothing is sent anywhere. ---------- */
+function qrOf(url) {
+  const q = qrcode(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(), m = 3; let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + m} ${y + m}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + m * 2} ${n + m * 2}" shape-rendering="crispEdges" role="img" aria-label="QR เปิดแชท LINE ของร้าน เพื่อชำระออเดอร์"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
+}
+const LINE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9c1.4-1.6 2.1-3.2 2.1-4.9C22 6.6 17.5 3 12 3z" fill="currentColor"/></svg>';
+function linePay(o, onClose) {
+  const url = payLink(o), msg = 'ชำระออเดอร์ ' + o.no, from = document.activeElement;
+  const el = document.createElement('div'); el.className = 'lp';
+  el.innerHTML = `<div class="lp__bg" data-x></div><div class="lp__win" role="dialog" aria-modal="true" aria-labelledby="lpH" data-lenis-prevent>
+    <button type="button" class="cop__x lp__x" data-x aria-label="ปิด">✕</button>
+    <p class="co__k disp">ORDER #${esc(o.no)}</p><h2 class="lp__h" id="lpH">ชำระผ่าน LINE <b>${baht(o.total)}</b></h2>
+    <div class="lp__grid">
+      <div class="lp__go"><a class="dn__line lp__btn" href="${url}" target="_blank" rel="noopener">${LINE_ICON}เปิด LINE เพื่อชำระ</a>
+        <ol class="lp__how"><li>แชทของร้าน (${esc(LINE_OA.id)}) จะเปิดพร้อมข้อความ <b>"${esc(msg)}"</b> กด<b>ส่ง</b></li>
+          <li>${o.fb ? `ร้านจะแจ้งช่องทางโอนยอด ${baht(o.total)} ในแชท` : `ร้านส่ง QR พร้อมเพย์ยอด ${baht(o.total)} กลับมาในแชท`}</li>
+          <li>โอนแล้ว<b>ส่งรูปสลิป</b>ในแชทเดียวกัน หน้านี้จะเปลี่ยนเป็น "ชำระแล้ว" เอง</li></ol></div>
+      <figure class="lp__qr"><div class="lp__qrb">${qrOf(url)}</div>
+        <figcaption><b class="lp__pc">สแกนด้วยมือถือ</b><span class="lp__pc">เปิดกล้องหรือแอป LINE แล้วสแกน แชทร้านจะเปิดบนมือถือพร้อมข้อความ</span>
+          <b class="lp__ph">เปิดแอป LINE ไม่ได้?</b><span class="lp__ph">บันทึกภาพหน้าจอนี้ แล้วในแอป LINE กด สแกน QR › เลือกรูปภาพ หรือสแกนจากมือถืออีกเครื่อง</span></figcaption></figure>
+    </div>
+    <div class="lp__alt"><span>หรือแอด LINE <b>${esc(LINE_OA.id)}</b> แล้วพิมพ์ <b>${esc(msg)}</b></span><button type="button" data-copy="${esc(msg)}">คัดลอกข้อความ</button></div>
+  </div>`;
+  document.body.appendChild(el); document.documentElement.classList.add('cop-on'); lenis?.stop(); sfx('open');
+  requestAnimationFrame(() => el.classList.add('on')); el.querySelector('.lp__btn').focus({ preventScroll: true });
+  let gone = false;
+  const close = now => { if (gone) return; gone = true; el.classList.remove('on'); document.documentElement.classList.remove('cop-on'); lenis?.start();
+    setTimeout(() => el.remove(), now || RM ? 0 : 260); if (!now) { (from?.isConnected ? from : null)?.focus?.({ preventScroll: true }); onClose?.(); } };
+  el.addEventListener('click', async e => { if (e.target.closest('[data-x]')) return close();
+    const c = e.target.closest('[data-copy]'); if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'คัดลอกแล้ว ✓'; } catch { c.textContent = c.dataset.copy; } } });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    if (e.key === 'Tab') { const f = [...el.querySelectorAll('a[href],button')], a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } });
+  return { close };
 }
